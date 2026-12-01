@@ -1580,11 +1580,11 @@ Describe 'Seguridad basica del proyecto' {
         $diagnostico = [pscustomobject]@{
             ModoJuego = 'Configuración mixta'
             CapturaJuego = 'Grabación en segundo plano desactivada'
-            GPU = @([pscustomobject]@{ Nombre = 'Radeon RX 570 Series' })
+            GPU = @([pscustomobject]@{ Nombre = 'Radeon HD 5450' })
             HAGS = 'Activada'
             TipoEquipo = 'Escritorio'
             EsPortatil = $false
-            PlanEnergia = 'Power Scheme GUID: test (Ultimate Performance)'
+            PlanEnergia = 'Power Scheme GUID: test (Balanced)'
         }
 
         $recomendaciones = @(Get-GamingRecommendations -Diagnostico $diagnostico)
