@@ -4,199 +4,703 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="kxstQMWJAPJjQrCWa3L3jExdycDLS_PRyDK2rKG0teQ">
-  <meta name="description" content="Gonix es un optimizador gratuito y de código abierto para Windows 11, con ajustes de privacidad y rendimiento, WinGet y opciones para revisar y deshacer cambios.">
-  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Gonix es un optimizador de Windows 11 en PowerShell: ajustes de privacidad y rendimiento, WinGet y mantenimiento. Gratis, de código abierto y con historial.">
+  <meta name="theme-color" content="#101913">
   <link rel="canonical" href="https://ggonn-arg.github.io/gonix/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_AR">
   <meta property="og:title" content="Gonix | Optimizador de Windows 11 en PowerShell">
-  <meta property="og:description" content="Ajustes de privacidad y rendimiento para Windows, con historial, opciones para deshacer cambios y código abierto.">
+  <meta property="og:description" content="Ajustes de Windows explicados, herramientas prácticas y control sobre cada cambio.">
   <meta property="og:url" content="https://ggonn-arg.github.io/gonix/">
   <title>Gonix | Optimizador de Windows 11 en PowerShell</title>
   <style>
     :root {
-      color-scheme: dark;
+      color-scheme: light;
       font-family: "Segoe UI", Arial, sans-serif;
-      background: #101827;
-      color: #e5eaf2;
+      background: #f3f4ef;
+      color: #17231c;
       font-synthesis: none;
       text-rendering: optimizeLegibility;
+      --ink: #17231c;
+      --forest: #183b2a;
+      --deep: #101913;
+      --green: #2e6945;
+      --lime: #c4e58a;
+      --paper: #f3f4ef;
+      --white: #fff;
+      --muted: #59665d;
+      --line: #d7ddd4;
+      --mono: Consolas, "Courier New", monospace;
     }
 
     * { box-sizing: border-box; }
 
-    body {
-      margin: 0;
-      line-height: 1.65;
+    html { scroll-behavior: smooth; }
+    body { margin: 0; line-height: 1.65; }
+    a { color: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    a:focus-visible { outline: 3px solid #e3a342; outline-offset: 4px; }
+
+    .container {
+      width: min(100% - 3rem, 1120px);
+      margin-inline: auto;
     }
 
-    a { color: #8bc5ff; }
-    a:hover { color: #c1e0ff; }
-
-    .wrap {
-      width: min(100% - 2rem, 920px);
-      margin: 0 auto;
+    .site-header {
+      position: relative;
+      z-index: 1;
+      background: var(--deep);
+      color: #f4f6f1;
+      border-bottom: 1px solid #2a382e;
     }
 
-    header {
-      padding: 4.5rem 0 3rem;
-      background: linear-gradient(140deg, #172b49, #101827 70%);
-      border-bottom: 1px solid #29364a;
+    .nav {
+      display: flex;
+      min-height: 78px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2rem;
     }
 
-    .eyebrow {
-      color: #9dcaff;
-      font-size: .9rem;
-      font-weight: 700;
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: .75rem;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid #8eaf72;
+      color: var(--lime);
+      font: 700 1rem var(--mono);
+    }
+
+    .brand-name {
+      font-size: .96rem;
+      font-weight: 750;
+      letter-spacing: .16em;
+    }
+
+    .brand-note {
+      margin-left: .35rem;
+      color: #95a397;
+      font: .7rem var(--mono);
       letter-spacing: .08em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.7rem;
+    }
+
+    .nav-links a {
+      position: relative;
+      color: #d0d8d0;
+      font-size: .9rem;
+      text-decoration: none;
+    }
+
+    .nav-links a:not(.nav-download)::after {
+      position: absolute;
+      right: 0;
+      bottom: -.35rem;
+      left: 0;
+      height: 1px;
+      background: var(--lime);
+      content: "";
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 180ms ease;
+    }
+
+    .nav-links a:hover::after { transform: scaleX(1); }
+    .nav-links a:hover { color: #fff; }
+
+    .nav-links .nav-download {
+      padding: .55rem .85rem;
+      border: 1px solid #627d60;
+      color: #f4f6f1;
+      transition: background-color 180ms ease, border-color 180ms ease;
+    }
+
+    .nav-links .nav-download:hover {
+      border-color: var(--lime);
+      background: #203728;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: var(--deep);
+      color: #f4f6f1;
+    }
+
+    .hero::before {
+      position: absolute;
+      inset: 0 0 0 48%;
+      background-image:
+        linear-gradient(rgba(196, 229, 138, .045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(196, 229, 138, .045) 1px, transparent 1px);
+      background-size: 44px 44px;
+      content: "";
+      mask-image: linear-gradient(90deg, transparent, #000 60%);
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      display: grid;
+      min-height: 570px;
+      grid-template-columns: minmax(0, 1.1fr) minmax(310px, .9fr);
+      align-items: center;
+      gap: clamp(2rem, 6vw, 5rem);
+      padding-block: 4.5rem;
+    }
+
+    .hero-copy { animation: rise-in 650ms ease-out both; }
+
+    .eyebrow, .section-kicker {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      margin: 0 0 1.25rem;
+      color: #b6ca9e;
+      font: 700 .73rem var(--mono);
+      letter-spacing: .12em;
       text-transform: uppercase;
     }
 
-    h1, h2 { line-height: 1.2; }
-    h1 { max-width: 760px; margin: .6rem 0 1rem; font-size: clamp(2.2rem, 7vw, 4rem); }
-    h2 { margin-top: 0; font-size: 1.65rem; }
-    h3 { margin-bottom: .35rem; }
-    p { margin: .5rem 0 1rem; }
+    .eyebrow::before {
+      width: 24px;
+      height: 2px;
+      background: var(--lime);
+      content: "";
+    }
 
-    .lead {
-      max-width: 690px;
-      color: #c5d0df;
-      font-size: 1.15rem;
+    h1, h2, h3, p { margin-top: 0; }
+    h1 {
+      max-width: 650px;
+      margin-bottom: 1.2rem;
+      font-size: clamp(2.7rem, 6vw, 5rem);
+      font-weight: 650;
+      letter-spacing: -.055em;
+      line-height: 1.04;
+    }
+
+    h1 span { color: var(--lime); }
+
+    .hero-lead {
+      max-width: 590px;
+      margin-bottom: 1.8rem;
+      color: #c4cec4;
+      font-size: 1.12rem;
+      line-height: 1.7;
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: .75rem;
-      margin: 1.5rem 0 .75rem;
+      align-items: center;
+      gap: .8rem 1.25rem;
     }
 
+    .actions-tight { margin-top: 1.1rem; }
+
     .button {
-      display: inline-block;
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      gap: .7rem;
       padding: .7rem 1rem;
-      border: 1px solid #68aef5;
-      border-radius: .55rem;
-      background: #1765a8;
-      color: #fff;
+      font-size: .9rem;
       font-weight: 700;
+      text-decoration: none;
+      transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
+    }
+
+    .button:hover { transform: translateY(-2px); }
+
+    .button-primary {
+      background: var(--lime);
+      color: #18251b;
+    }
+
+    .button-primary:hover { background: #d4efaa; }
+
+    .button-link {
+      color: #e2e8de;
       text-decoration: none;
     }
 
-    .button.secondary { background: transparent; }
-    .button:hover { background: #247bc4; color: #fff; }
-    .button.secondary:hover { background: #1b2b40; }
-
-    main { padding: 2rem 0 3rem; }
-    section { padding: 1.5rem 0; border-bottom: 1px solid #29364a; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; }
-
-    .card {
-      padding: 1.1rem;
-      border: 1px solid #34445c;
-      border-radius: .7rem;
-      background: #162235;
+    .button-link span {
+      color: var(--lime);
+      transition: transform 180ms ease;
     }
 
-    .card h3 { margin-top: 0; }
-    .muted, .fine-print { color: #b6c2d2; }
+    .button-link:hover span { transform: translateX(4px); }
 
-    pre {
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .55rem 1.3rem;
+      margin: 2rem 0 0;
+      color: #aab8ab;
+      font: .72rem var(--mono);
+      letter-spacing: .03em;
+    }
+
+    .hero-meta span::before {
+      margin-right: .55rem;
+      color: var(--lime);
+      content: "/";
+    }
+
+    .overview {
+      position: relative;
+      padding: 1.5rem;
+      border-top: 3px solid var(--lime);
+      background: #f5f6f1;
+      color: var(--ink);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .24);
+      animation: rise-in 700ms 100ms ease-out both;
+    }
+
+    .overview-head, .overview-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font: .68rem var(--mono);
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+
+    .overview-head {
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .overview-head strong { color: var(--green); }
+
+    .overview-list { margin: .55rem 0 1rem; }
+
+    .overview-row {
+      display: grid;
+      grid-template-columns: 2.3rem 1fr;
+      gap: .75rem;
+      padding: .9rem 0;
+      border-bottom: 1px solid var(--line);
+      transition: padding-left 180ms ease;
+    }
+
+    .overview-row:hover { padding-left: .35rem; }
+
+    .overview-number {
+      color: #668451;
+      font: .78rem var(--mono);
+    }
+
+    .overview-row strong {
+      display: block;
+      margin-bottom: .15rem;
+      font-size: .93rem;
+    }
+
+    .overview-row small {
+      display: block;
+      color: var(--muted);
+      font-size: .8rem;
+    }
+
+    .overview-foot {
+      justify-content: flex-start;
+      padding-top: .25rem;
+      color: var(--green);
+    }
+
+    .section { padding-block: clamp(4rem, 8vw, 6.5rem); }
+
+    .section-heading {
+      display: grid;
+      grid-template-columns: minmax(0, .8fr) minmax(270px, .55fr);
+      align-items: end;
+      gap: 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .section-kicker {
+      margin-bottom: .8rem;
+      color: var(--green);
+    }
+
+    .section-kicker::before {
+      width: 20px;
+      height: 2px;
+      background: #79a75b;
+      content: "";
+    }
+
+    h2 {
+      max-width: 650px;
+      margin-bottom: 0;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      font-weight: 620;
+      letter-spacing: -.045em;
+      line-height: 1.12;
+    }
+
+    .section-heading > p {
+      margin-bottom: .2rem;
+      color: var(--muted);
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-top: 1px solid #cbd3c9;
+    }
+
+    .feature {
+      display: grid;
+      grid-template-columns: 2.5rem 1fr;
+      gap: 1rem;
+      padding: 1.5rem 1.25rem 1.5rem 0;
+      border-bottom: 1px solid #cbd3c9;
+      transition: background-color 180ms ease, padding-left 180ms ease;
+    }
+
+    .feature:nth-child(odd) { border-right: 1px solid #cbd3c9; }
+    .feature:nth-child(even) { padding-left: 1.25rem; }
+    .feature:hover { background: rgba(255, 255, 255, .55); }
+    .feature:nth-child(even):hover { padding-left: 1.5rem; }
+    .feature-number { color: #63814f; font: .78rem var(--mono); }
+    .feature h3 { margin-bottom: .4rem; font-size: 1.05rem; }
+    .feature p { max-width: 470px; margin-bottom: 0; color: var(--muted); font-size: .92rem; }
+
+    .principles {
+      background: #e5e9e1;
+      border-block: 1px solid #d6ddd2;
+    }
+
+    .principles-layout {
+      display: grid;
+      grid-template-columns: minmax(0, .85fr) minmax(0, 1fr);
+      gap: clamp(2rem, 8vw, 7rem);
+      align-items: start;
+    }
+
+    .principles-copy p {
+      max-width: 500px;
+      margin-top: 1.2rem;
+      color: var(--muted);
+    }
+
+    .principles-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: principles;
+    }
+
+    .principles-list li {
+      position: relative;
+      padding: 0 0 1rem 2.6rem;
+      color: #34443a;
+      counter-increment: principles;
+    }
+
+    .principles-list li + li { padding-top: 1rem; border-top: 1px solid #cbd3c9; }
+
+    .principles-list li::before {
+      position: absolute;
+      left: 0;
+      color: var(--green);
+      content: "0" counter(principles);
+      font: .75rem var(--mono);
+    }
+
+    .install {
+      display: grid;
+      grid-template-columns: minmax(0, .8fr) minmax(0, 1fr);
+      gap: clamp(2rem, 8vw, 7rem);
+      align-items: center;
+    }
+
+    .install-copy > p:not(.section-kicker) { max-width: 500px; margin-top: 1rem; color: var(--muted); }
+    .requirements { margin-top: 1.6rem; color: #435147; font-size: .85rem; }
+
+    .command-panel {
+      padding: 1.25rem;
+      background: var(--deep);
+      color: #eaf0e8;
+      box-shadow: 0 16px 38px rgba(23, 35, 28, .14);
+    }
+
+    .command-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: .9rem;
+      border-bottom: 1px solid #344237;
+      color: #aeb9ad;
+      font: .68rem var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .command-head span:last-child { color: var(--lime); }
+
+    .command {
       overflow-x: auto;
-      padding: 1rem;
-      border: 1px solid #34445c;
-      border-radius: .55rem;
-      background: #0b111c;
-      color: #eaf3ff;
+      margin: 1.25rem 0;
+      padding: 1.1rem;
+      background: #18251b;
+      color: #d9efbd;
+      font: .87rem/1.6 var(--mono);
+      white-space: pre;
     }
 
-    code { font-family: Consolas, "Courier New", monospace; }
-    .notice { padding-left: 1rem; border-left: 3px solid #f0bf58; }
-    footer { padding: 1.5rem 0 2.5rem; color: #b6c2d2; }
+    .command-prompt { color: #94ae7b; }
+    .command-note { margin: 0; color: #aeb9ad; font-size: .83rem; }
+    .command-note a { color: #d4e4ca; text-underline-offset: 3px; }
 
-    @media (prefers-reduced-motion: no-preference) {
-      html { scroll-behavior: smooth; }
+    .support {
+      padding-block: 2.5rem;
+      background: #e5e9e1;
+      border-top: 1px solid #d6ddd2;
+    }
+
+    .support-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem 2rem;
+    }
+
+    .support h2 { font-size: 1.3rem; letter-spacing: -.02em; }
+    .support p { margin: .35rem 0 0; color: var(--muted); font-size: .87rem; }
+    .support-links { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+    .support-links a { color: var(--forest); font-size: .87rem; text-underline-offset: 4px; }
+
+    .site-footer {
+      padding-block: 1.5rem;
+      background: var(--deep);
+      color: #aeb9ad;
+      font-size: .78rem;
+    }
+
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 2rem; }
+    .site-footer p { margin: 0; }
+    .site-footer a { color: #d7e3d2; text-underline-offset: 3px; }
+
+    @keyframes rise-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 800px) {
+      .hero-inner { grid-template-columns: 1fr; gap: 2.5rem; padding-block: 4rem; }
+      .hero-copy { max-width: 680px; }
+      .overview { max-width: 560px; }
+      .section-heading { grid-template-columns: 1fr; gap: 1rem; }
+      .principles-layout, .install { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+      .install > * { min-width: 0; }
+    }
+
+    @media (max-width: 560px) {
+      .container { width: min(100% - 2rem, 1120px); }
+      .nav { min-height: 68px; gap: .75rem; }
+      .brand-note { display: none; }
+      .nav-links { gap: .85rem; }
+      .nav-links a { font-size: .78rem; }
+      .nav-links a:first-child { display: none; }
+      .nav-links .nav-download { padding: .45rem .6rem; }
+      .hero-inner { min-height: auto; padding-block: 3.4rem; }
+      h1 { font-size: clamp(2.55rem, 13vw, 3.7rem); }
+      .hero-lead { font-size: 1rem; }
+      .hero-meta { gap: .45rem .8rem; font-size: .66rem; }
+      .overview { padding: 1.15rem; }
+      .feature-grid { grid-template-columns: 1fr; }
+      .feature:nth-child(odd) { border-right: 0; }
+      .feature:nth-child(even) { padding-left: 0; }
+      .feature:nth-child(even):hover { padding-left: .25rem; }
+      .support-inner { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="wrap">
-      <p class="eyebrow">Gratis · Código abierto · Windows PowerShell</p>
-      <h1>Gonix: ajustes de Windows 11 con control y transparencia</h1>
-      <p class="lead">Una herramienta de consola para configurar privacidad y rendimiento, administrar aplicaciones y realizar tareas de mantenimiento. Revisá cada cambio antes de aplicarlo y consultá el historial después.</p>
-      <div class="actions">
-        <a class="button" href="#instalar">Cómo instalar Gonix</a>
-        <a class="button secondary" href="https://github.com/ggonn-arg/gonix">Ver el código en GitHub</a>
-      </div>
-      <p class="fine-print">Gonix no promete aumentar los FPS ni mejorar todos los equipos por igual. El efecto depende de Windows, el hardware y los ajustes que elijas.</p>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="./" aria-label="Gonix, inicio">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span class="brand-name">GONIX<span class="brand-note"> / UTILIDAD DE WINDOWS</span></span>
+      </a>
+      <nav class="nav-links" aria-label="Navegación principal">
+        <a href="#funciones">Funciones</a>
+        <a href="#criterio">Seguridad</a>
+        <a class="nav-download" href="#instalar">Instalar <span aria-hidden="true">↗</span></a>
+      </nav>
     </div>
   </header>
 
-  <main class="wrap">
-    <section aria-labelledby="funciones">
-      <h2 id="funciones">Qué podés hacer con Gonix</h2>
-      <div class="grid">
-        <article class="card">
-          <h3>Ajustes explicados</h3>
-          <p>Elegí entre perfiles o revisá ajustes individuales de privacidad, sistema y rendimiento. Gonix muestra descripciones y niveles de riesgo antes de aplicarlos.</p>
+  <main>
+    <section class="hero">
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">PowerShell para Windows · Código abierto</p>
+          <h1>Windows 11, <span>sin ajustes a ciegas.</span></h1>
+          <p class="hero-lead">Gonix reúne ajustes de privacidad y rendimiento, mantenimiento y administración de aplicaciones en una interfaz de PowerShell. Vos elegís qué aplicar; el programa explica qué cambia.</p>
+          <div class="actions">
+            <a class="button button-primary" href="#instalar">Conocer la instalación <span aria-hidden="true">→</span></a>
+            <a class="button button-link" href="https://github.com/ggonn-arg/gonix">Ver el proyecto <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="hero-meta">
+            <span>Gratis y código abierto</span>
+            <span>Windows PowerShell 5.1</span>
+            <span>Windows 11 recomendado</span>
+          </p>
+        </div>
+
+        <aside class="overview" aria-label="Resumen de funciones de Gonix">
+          <div class="overview-head">
+            <strong>Gonix / resumen</strong>
+            <span>01 — 04</span>
+          </div>
+          <div class="overview-list">
+            <div class="overview-row">
+              <span class="overview-number">01</span>
+              <div><strong>Ajustes explicados</strong><small>Privacidad, sistema y rendimiento</small></div>
+            </div>
+            <div class="overview-row">
+              <span class="overview-number">02</span>
+              <div><strong>Perfiles por uso</strong><small>Recomendado, Gaming, Oficina y más</small></div>
+            </div>
+            <div class="overview-row">
+              <span class="overview-number">03</span>
+              <div><strong>Aplicaciones y mantenimiento</strong><small>WinGet y herramientas de Windows</small></div>
+            </div>
+            <div class="overview-row">
+              <span class="overview-number">04</span>
+              <div><strong>Historial de cambios</strong><small>Revisión y deshacer cuando es compatible</small></div>
+            </div>
+          </div>
+          <div class="overview-foot">Ajustes explicados · Historial de cambios</div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section container" id="funciones">
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">Qué incluye</p>
+          <h2>Herramientas útiles, sin complicar de más.</h2>
+        </div>
+        <p>Una consola sencilla para hacer cambios concretos y entender su alcance antes de aplicarlos.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <span class="feature-number">01</span>
+          <div>
+            <h3>Ajustes con contexto</h3>
+            <p>Explorá perfiles o elegí ajustes individuales. Cada uno incluye una descripción y un nivel de riesgo.</p>
+          </div>
         </article>
-        <article class="card">
-          <h3>Historial y deshacer</h3>
-          <p>Los cambios compatibles quedan registrados para que puedas revisar el estado anterior y deshacerlos desde la aplicación.</p>
+        <article class="feature">
+          <span class="feature-number">02</span>
+          <div>
+            <h3>Historial y reversión</h3>
+            <p>Consultá lo que Gonix registró y revertí los ajustes compatibles desde la aplicación.</p>
+          </div>
         </article>
-        <article class="card">
-          <h3>Aplicaciones con WinGet</h3>
-          <p>Instalá, buscá y actualizá programas mediante WinGet, el gestor de paquetes de Microsoft.</p>
+        <article class="feature">
+          <span class="feature-number">03</span>
+          <div>
+            <h3>Aplicaciones con WinGet</h3>
+            <p>Buscá, instalá y actualizá programas mediante el administrador de paquetes de Microsoft.</p>
+          </div>
         </article>
-        <article class="card">
-          <h3>Mantenimiento de Windows</h3>
-          <p>Accedé a herramientas para limpiar temporales, comprobar archivos del sistema y administrar algunas funciones opcionales.</p>
+        <article class="feature">
+          <span class="feature-number">04</span>
+          <div>
+            <h3>Mantenimiento de Windows</h3>
+            <p>Accedé a limpieza de temporales, comprobaciones del sistema, reparación de red y algunas funciones opcionales.</p>
+          </div>
         </article>
       </div>
     </section>
 
-    <section aria-labelledby="requisitos">
-      <h2 id="requisitos">Requisitos</h2>
-      <ul>
-        <li>Windows 11 recomendado. Gonix también se ejecuta en Windows 10, aunque algunos ajustes pueden no tener efecto.</li>
-        <li>Windows PowerShell 5.1.</li>
-        <li>Permisos de administrador para las operaciones que modifican el sistema.</li>
-      </ul>
-    </section>
-
-    <section id="instalar" aria-labelledby="instalacion">
-      <h2 id="instalacion">Cómo instalar Gonix</h2>
-      <p>Abrí PowerShell y ejecutá el comando. El lanzador solicita permisos de administrador, descarga el último paquete publicado y verifica su SHA-256 antes de ejecutarlo.</p>
-      <pre><code>irm https://ggonn-arg.github.io/gonix/win.txt | iex</code></pre>
-      <div class="actions">
-        <a class="button" href="https://github.com/ggonn-arg/gonix/releases/latest">Descargar la última versión</a>
-        <a class="button secondary" href="https://github.com/ggonn-arg/gonix/blob/main/README.md">Leer la guía completa</a>
-        <a class="button secondary" href="./win.txt">Revisar el lanzador</a>
+    <section class="principles" id="criterio">
+      <div class="container section principles-layout">
+        <div class="principles-copy">
+          <p class="section-kicker">Criterio antes que promesas</p>
+          <h2>El control sigue siendo tuyo.</h2>
+          <p>Gonix no promete aumentos de FPS ni resultados idénticos en todos los equipos. Windows, el hardware y tus propios ajustes influyen en el resultado.</p>
+        </div>
+        <ol class="principles-list">
+          <li>El código es público: podés revisarlo antes de ejecutar el programa.</li>
+          <li>Los ajustes explican su propósito y riesgo; algunas funciones requieren confirmación adicional.</li>
+          <li>El historial permite deshacer cambios compatibles. La limpieza, las reparaciones y las aplicaciones instaladas no se revierten desde Gonix.</li>
+          <li>Es gratuito y no requiere pagos para usar sus funciones.</li>
+        </ol>
       </div>
-      <p class="notice"><strong>Antes de ejecutarlo:</strong> el comando inicia un script descargado de Internet. Si preferís, revisá el código fuente y la guía de seguridad en GitHub primero.</p>
     </section>
 
-    <section aria-labelledby="seguridad">
-      <h2 id="seguridad">Diseñado para que decidas vos</h2>
-      <ul>
-        <li>Podés inspeccionar el código fuente antes de ejecutarlo.</li>
-        <li>Los ajustes muestran su descripción y riesgo; algunos requieren confirmación adicional.</li>
-        <li>El historial permite deshacer los cambios compatibles. La limpieza, las reparaciones de Windows y las aplicaciones instaladas no se pueden deshacer desde Gonix.</li>
-        <li>El proyecto es gratuito y no requiere pagar para acceder a sus funciones.</li>
-      </ul>
-      <p>Consultá los detalles en <a href="https://github.com/ggonn-arg/gonix#seguridad-y-transparencia">Seguridad y transparencia</a> y el <a href="https://github.com/ggonn-arg/gonix/blob/main/LICENSE">código bajo licencia MIT</a>.</p>
+    <section class="container section install" id="instalar">
+      <div class="install-copy">
+        <p class="section-kicker">Empezar</p>
+        <h2>Probalo cuando estés listo.</h2>
+        <p>El lanzador descarga el último paquete de Gonix desde GitHub y verifica su SHA-256 antes de ejecutarlo. Requiere Windows PowerShell 5.1 y solicita permisos de administrador para las operaciones que los necesitan.</p>
+        <p class="requirements">Windows 11 recomendado · Compatible con Windows 10, con algunos ajustes sin efecto.</p>
+      </div>
+      <div class="command-panel">
+        <div class="command-head"><span>PowerShell / instalación</span><span>GitHub · SHA-256</span></div>
+        <pre class="command"><code><span class="command-prompt">PS&gt;</span> irm https://ggonn-arg.github.io/gonix/win.txt | iex</code></pre>
+        <p class="command-note">Antes de ejecutarlo, podés <a href="./win.txt">revisar el lanzador</a> y el <a href="https://github.com/ggonn-arg/gonix">código fuente</a>.</p>
+        <div class="actions actions-tight">
+          <a class="button button-primary" href="https://github.com/ggonn-arg/gonix/releases/latest">Ver última versión <span aria-hidden="true">↗</span></a>
+          <a class="button button-link" href="https://github.com/ggonn-arg/gonix/blob/main/README.md">Guía completa <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
     </section>
 
-    <section aria-labelledby="apoyo">
-      <h2 id="apoyo">Apoyar el proyecto</h2>
-      <p>Si Gonix te resulta útil, podés apoyar su desarrollo de forma voluntaria. El apoyo no desbloquea funciones y no es necesario para usar la aplicación.</p>
-      <p><a href="https://ko-fi.com/gonix">Ko-fi</a> · <a href="https://ceneka.net/gonnsttar">Ceneka</a> · <a href="https://github.com/sponsors/ggonn-arg">GitHub Sponsors</a></p>
+    <section class="support">
+      <div class="container support-inner">
+        <div>
+          <h2>¿Te resulta útil Gonix?</h2>
+          <p>Podés apoyar el desarrollo de forma voluntaria. No desbloquea funciones ni es necesario para usar la aplicación.</p>
+        </div>
+        <div class="support-links">
+          <a href="https://ko-fi.com/gonix">Ko-fi</a>
+          <a href="https://ceneka.net/gonnsttar">Ceneka</a>
+          <a href="https://github.com/sponsors/ggonn-arg">GitHub Sponsors</a>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <div class="wrap">
-      <p>Gonix es un proyecto independiente y no está afiliado a Microsoft. <a href="https://github.com/ggonn-arg/gonix">Código fuente y contacto en GitHub</a>.</p>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>Gonix es un proyecto independiente, gratuito y bajo licencia MIT. No está afiliado a Microsoft.</p>
+      <p><a href="https://github.com/ggonn-arg/gonix">Código fuente en GitHub</a></p>
     </div>
   </footer>
 </body>
