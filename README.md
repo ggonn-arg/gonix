@@ -2,7 +2,7 @@
 
 **Optimizador de Windows 11 para la consola.** Aplica ajustes de privacidad y rendimiento, instala programas con winget y limpia el sistema, desde un menú simple. Cada cambio se guarda en un historial para que puedas deshacerlo.
 
-![Versión](https://img.shields.io/badge/versión-1.0.2-blue.svg)
+![Versión](https://img.shields.io/badge/versión-1.0.3-blue.svg)
 ![PowerShell](https://img.shields.io/badge/Windows%20PowerShell-5.1-blue.svg)
 ![Windows](https://img.shields.io/badge/Windows-11-0078D4.svg)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-green.svg)
@@ -58,7 +58,7 @@ irm https://ggonn-arg.github.io/gonix/win.txt | iex
 
 El instalador ya está publicado en GitHub Pages. Cada cambio posterior de `Lanzador.ps1` en `main` se publica automáticamente mediante el workflow **Publish Gonix PowerShell launcher**. El lanzador solicita elevación a administrador y descarga `gonix.zip` junto con `gonix.zip.sha256` del último Release; verifica el SHA-256 antes de extraerlo. Usa TLS 1.2 para las conexiones HTTPS.
 
-Los Releases se generan al publicar un tag semántico `vMAJOR.MINOR.PATCH[-prerelease]` (por ejemplo, `v1.0.2`). El workflow ejecuta Pester y PSScriptAnalyzer, toma esa versión para el archivo `VERSION` del paquete y publica `gonix.zip` junto con `gonix.zip.sha256`. El lanzador no usa el ZIP de `main` como alternativa: si no hay un Release con los dos archivos, se detiene y muestra el motivo.
+Los Releases se generan al publicar un tag semántico `vMAJOR.MINOR.PATCH[-prerelease]` (por ejemplo, `v1.0.3`). El workflow ejecuta Pester y PSScriptAnalyzer, toma esa versión para el archivo `VERSION` del paquete y publica `gonix.zip` junto con `gonix.zip.sha256`. El lanzador no usa el ZIP de `main` como alternativa: si no hay un Release con los dos archivos, se detiene y muestra el motivo.
 
 El workflow también prepara un paquete portable y sus tres manifiestos para WinGet en las versiones estables. Que Gonix aparezca en el catálogo oficial requiere que Microsoft apruebe el [pull request de WinGet](https://github.com/microsoft/winget-pkgs/pull/494344); hasta entonces, la instalación de una línea sigue siendo la opción publicada.
 

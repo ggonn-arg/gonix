@@ -1,4 +1,4 @@
-function Get-FolderSize {
+﻿function Get-FolderSize {
     param([string]$Ruta)
     if (-not (Test-Path -LiteralPath $Ruta)) { return [int64]0 }
     $m = Get-ChildItem -LiteralPath $Ruta -Recurse -Force -File -ErrorAction SilentlyContinue |

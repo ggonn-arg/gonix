@@ -1603,6 +1603,11 @@ function Invoke-TweakApply {
                     }
                     else {
                         $tipo = if ($c.tipoValor) { $c.tipoValor } else { 'DWord' }
+                        if ($s.Existe -and $s.Tipo -eq $tipo -and
+                            (Test-RegValueEqual -Actual $s.Valor -Deseado $c.valor -Tipo $tipo)) {
+                            $hechos++
+                            continue
+                        }
                         Set-RegValue -Ruta $c.ruta -Nombre $c.nombre -Valor $c.valor -Tipo $tipo
                         $tipoPrev = if ($s.Existe) { $s.Tipo } else { $tipo }
                         Add-History @{ Tipo = 'registro'; TweakId = $Tweak.id; Ruta = $c.ruta; Nombre = $c.nombre
@@ -1610,7 +1615,10 @@ function Invoke-TweakApply {
                     }
                     $hechos++
                 }
-                catch { $fallos++; $ultimoError = $_.Exception.Message }
+                catch {
+                    $fallos++
+                    $ultimoError = '{0}\{1}: {2}' -f $c.ruta, $c.nombre, $_.Exception.Message
+                }
             }
             if ($fallos -gt 0 -and $hechos -eq 0) { throw $ultimoError }
             if ($fallos -gt 0) {

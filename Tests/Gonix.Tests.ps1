@@ -74,6 +74,57 @@ Describe 'Historial de tweaks de registro' {
         $entry.TipoValor | Should -Be 'DWord'
     }
 
+    It 'omite la escritura de un valor de registro que ya coincide' {
+        Set-ItemProperty -LiteralPath $script:testKey -Name 'AlreadySet' -Value 0 -Type DWord
+        $tweak = [pscustomobject]@{
+            id = 'test-no-op'
+            tipo = 'registro'
+            cambios = @([pscustomobject]@{
+                ruta = $script:testKey
+                nombre = 'AlreadySet'
+                valor = 0
+                tipoValor = 'DWord'
+            })
+        }
+        Mock Set-RegValue { throw 'No se esperaba escribir un valor idéntico.' }
+
+        $result = Invoke-TweakApply -Tweak $tweak
+
+        $result.Estado | Should -Be 'ok'
+        Should -Invoke Set-RegValue -Times 0 -Exactly
+    }
+
+    It 'identifica el valor de registro que falla en una aplicación parcial' {
+        Set-ItemProperty -LiteralPath $script:testKey -Name 'AlreadySet' -Value 0 -Type DWord
+        $tweak = [pscustomobject]@{
+            id = 'test-partial-error'
+            tipo = 'registro'
+            cambios = @(
+                [pscustomobject]@{
+                    ruta = $script:testKey
+                    nombre = 'AlreadySet'
+                    valor = 0
+                    tipoValor = 'DWord'
+                }
+                [pscustomobject]@{
+                    ruta = $script:testKey
+                    nombre = 'FailValue'
+                    valor = 1
+                    tipoValor = 'DWord'
+                }
+            )
+        }
+        Mock Set-RegValue { throw 'invalid operation' }
+
+        $result = Invoke-TweakApply -Tweak $tweak
+
+        $result.Estado | Should -Be 'parcial'
+        $result.Mensaje | Should -Match ([regex]::Escape("$script:testKey\FailValue"))
+        $result.Mensaje | Should -Match 'invalid operation'
+        Should -Invoke Set-RegValue -Times 0 -Exactly -ParameterFilter { $Nombre -eq 'AlreadySet' }
+        Should -Invoke Set-RegValue -Times 1 -Exactly -ParameterFilter { $Nombre -eq 'FailValue' }
+    }
+
     It 'restaura el valor anterior despues de deshacer' {
         Set-ItemProperty -LiteralPath $script:testKey -Name 'TestValue' -Value 7 -Type DWord
         $tweak = [pscustomobject]@{
@@ -774,6 +825,14 @@ Describe 'Reversión del plan Máximo rendimiento' {
 Describe 'Administracion de funciones opcionales de Windows' {
     BeforeEach {
         Mock Test-Admin { return $true }
+    }
+
+    It 'guarda el modulo de mantenimiento en UTF-8 con BOM para Windows PowerShell 5.1' {
+        $path = Join-Path $script:root 'lib\Mantenimiento.ps1'
+        $bytes = [IO.File]::ReadAllBytes($path)
+
+        ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and
+            $bytes[1] -eq 187 -and $bytes[2] -eq 191) | Should -BeTrue
     }
 
     It 'se puede abrir desde el menu de mantenimiento' {
