@@ -861,14 +861,30 @@ Describe 'Seguridad basica del proyecto' {
             -LauncherPath $launcherPath `
             -OutputDirectory $outputDirectory
 
-        $manifest = Get-Content -LiteralPath $result.ManifestPath -Raw -Encoding ASCII
-        $manifest | Should -Match 'PackageIdentifier: Gonix\.Gonix'
-        $manifest | Should -Match 'PackageVersion: 1\.0\.1'
-        $manifest | Should -Match 'Publisher: Gonix \(ggonn-arg\)'
-        $manifest | Should -Match 'PortableCommandAlias: gonix'
-        $manifest | Should -Match "InstallerSha256: $($result.Sha256)"
+        $versionManifest = Get-Content -LiteralPath $result.VersionManifestPath -Raw -Encoding ASCII
+        $installerManifest = Get-Content -LiteralPath $result.InstallerManifestPath -Raw -Encoding ASCII
+        $localeManifest = Get-Content -LiteralPath $result.LocaleManifestPath -Raw -Encoding ASCII
+
+        $versionManifest | Should -Match 'PackageIdentifier: Gonix\.Gonix'
+        $versionManifest | Should -Match 'PackageVersion: 1\.0\.1'
+        $versionManifest | Should -Match 'DefaultLocale: en-US'
+        $versionManifest | Should -Match 'ManifestType: version'
+        $installerManifest | Should -Match 'PackageIdentifier: Gonix\.Gonix'
+        $installerManifest | Should -Match 'PackageVersion: 1\.0\.1'
+        $installerManifest | Should -Match 'PortableCommandAlias: gonix'
+        $installerManifest | Should -Match 'InstallerUrl: https://github\.com/ggonn-arg/gonix/releases/download/v1\.0\.1/gonix-winget\.zip'
+        $installerManifest | Should -Match "InstallerSha256: $($result.Sha256)"
+        $localeManifest | Should -Match 'Publisher: Gonix \(ggonn-arg\)'
+        $localeManifest | Should -Match 'PackageLocale: en-US'
+        $localeManifest | Should -Match 'ManifestType: defaultLocale'
         (Get-FileHash -LiteralPath $result.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant() |
             Should -Be $result.Sha256
+
+        @(
+            $result.VersionManifestPath
+            $result.InstallerManifestPath
+            $result.LocaleManifestPath
+        ) | ForEach-Object { Test-Path -LiteralPath $_ | Should -BeTrue }
 
         $expanded = Join-Path $outputDirectory 'expanded'
         Expand-Archive -LiteralPath $result.ArchivePath -DestinationPath $expanded

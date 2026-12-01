@@ -41,8 +41,10 @@ try {
     Set-Content -LiteralPath (Join-Path $staging 'VERSION') -Value $Version -Encoding ASCII
 
     $zipPath = Join-Path $OutputDirectory 'gonix-winget.zip'
-    $manifestPath = Join-Path $OutputDirectory 'Gonix.Gonix.yaml'
-    foreach ($outputPath in @($zipPath, $manifestPath)) {
+    $versionManifestPath = Join-Path $OutputDirectory 'Gonix.Gonix.yaml'
+    $installerManifestPath = Join-Path $OutputDirectory 'Gonix.Gonix.installer.yaml'
+    $localeManifestPath = Join-Path $OutputDirectory 'Gonix.Gonix.locale.en-US.yaml'
+    foreach ($outputPath in @($zipPath, $versionManifestPath, $installerManifestPath, $localeManifestPath)) {
         if (Test-Path -LiteralPath $outputPath) {
             Remove-Item -LiteralPath $outputPath -Force
         }
@@ -50,8 +52,33 @@ try {
     Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zipPath -CompressionLevel Optimal
     $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
     $installerUrl = "https://github.com/ggonn-arg/gonix/releases/download/v$Version/gonix-winget.zip"
-    $manifest = @'
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.singleton.1.12.0.schema.json
+    $versionManifest = @'
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
+PackageIdentifier: Gonix.Gonix
+PackageVersion: __VERSION__
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.28.0
+'@
+    $installerManifest = @'
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+PackageIdentifier: Gonix.Gonix
+PackageVersion: __VERSION__
+Installers:
+  - Architecture: neutral
+    InstallerType: zip
+    NestedInstallerType: portable
+    NestedInstallerFiles:
+      - RelativeFilePath: GonixLauncher.exe
+        PortableCommandAlias: gonix
+    InstallerUrl: __INSTALLER_URL__
+    InstallerSha256: __INSTALLER_SHA256__
+    UpgradeBehavior: install
+ManifestType: installer
+ManifestVersion: 1.28.0
+'@
+    $localeManifest = @'
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 PackageIdentifier: Gonix.Gonix
 PackageVersion: __VERSION__
 PackageLocale: en-US
@@ -63,31 +90,27 @@ License: MIT
 LicenseUrl: https://github.com/ggonn-arg/gonix/blob/main/LICENSE
 ShortDescription: Windows privacy and performance settings manager.
 Tags:
-  - PowerShell
-  - Windows
-  - Privacy
-  - Utility
-Installers:
-  - Architecture: neutral
-    InstallerType: zip
-    NestedInstallerType: portable
-    NestedInstallerFiles:
-      - RelativeFilePath: GonixLauncher.exe
-        PortableCommandAlias: gonix
-    InstallerUrl: __INSTALLER_URL__
-    InstallerSha256: __INSTALLER_SHA256__
-    UpgradeBehavior: install
-ManifestType: singleton
-ManifestVersion: 1.12.0
+  - powershell
+  - windows
+  - privacy
+  - utility
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0
 '@
-    $manifest = $manifest.Replace('__VERSION__', $Version)
-    $manifest = $manifest.Replace('__INSTALLER_URL__', $installerUrl)
-    $manifest = $manifest.Replace('__INSTALLER_SHA256__', $hash)
-    Set-Content -LiteralPath $manifestPath -Value $manifest -Encoding ASCII
+    $versionManifest = $versionManifest.Replace('__VERSION__', $Version)
+    $installerManifest = $installerManifest.Replace('__VERSION__', $Version)
+    $installerManifest = $installerManifest.Replace('__INSTALLER_URL__', $installerUrl)
+    $installerManifest = $installerManifest.Replace('__INSTALLER_SHA256__', $hash)
+    $localeManifest = $localeManifest.Replace('__VERSION__', $Version)
+    Set-Content -LiteralPath $versionManifestPath -Value $versionManifest -Encoding ASCII
+    Set-Content -LiteralPath $installerManifestPath -Value $installerManifest -Encoding ASCII
+    Set-Content -LiteralPath $localeManifestPath -Value $localeManifest -Encoding ASCII
 
     [pscustomobject]@{
         ArchivePath = $zipPath
-        ManifestPath = $manifestPath
+        VersionManifestPath = $versionManifestPath
+        InstallerManifestPath = $installerManifestPath
+        LocaleManifestPath = $localeManifestPath
         Sha256 = $hash
     }
 }

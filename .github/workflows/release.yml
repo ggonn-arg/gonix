@@ -117,10 +117,12 @@ jobs:
             gonix.zip
             gonix.zip.sha256
 
-      - name: Attach WinGet package and manifest
+      - name: Attach WinGet package and manifests
         if: ${{ !contains(github.ref_name, '-') }}
         uses: softprops/action-gh-release@v2
         with:
           files: |
             gonix-winget.zip
             Gonix.Gonix.yaml
+            Gonix.Gonix.installer.yaml
+            Gonix.Gonix.locale.en-US.yaml
