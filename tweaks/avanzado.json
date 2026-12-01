@@ -32,15 +32,6 @@
     ]
   },
   {
-    "id": "set-time-utc",
-    "nombre": "Reloj del BIOS en UTC",
-    "descripcion": "Solo para doble arranque con Linux. Si no tenés Linux, la hora de Windows quedará desfasada.",
-    "categoria": "avanzado", "riesgo": "alto", "requiere": "reinicio", "tipo": "registro",
-    "cambios": [
-      { "ruta": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation", "nombre": "RealTimeIsUniversal", "valor": 1, "tipoValor": "DWord" }
-    ]
-  },
-  {
     "id": "spooler-manual-no-printers",
     "nombre": "Cola de impresión en Manual (sin impresoras)",
     "descripcion": "Solo cambia Spooler a Manual si no hay impresoras instaladas. No detiene el servicio si ya está en ejecución.",

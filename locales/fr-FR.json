@@ -470,10 +470,6 @@
                                        "nombre":  "D?sactiver les optimisations plein ?cran",
                                        "descripcion":  "Peut r?duire la latence, mais provoquer des scintillements ou couleurs anormales sur certains ?crans."
                                    },
-                   "set-time-utc":  {
-                                        "nombre":  "Horloge du BIOS en UTC",
-                                        "descripcion":  "Uniquement pour un double d?marrage avec Linux. Sans Linux, l?heure Windows sera d?cal?e."
-                                    },
                    "disable-telemetry":  {
                                              "nombre":  "R?duire la t?l?m?trie",
                                              "descripcion":  "Demande le niveau de donn?es obligatoires; ne d?sactive pas enti?rement la t?l?m?trie."

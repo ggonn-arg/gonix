@@ -240,6 +240,32 @@ Describe 'Historial de tweaks de registro' {
         @((Read-History)).Count | Should -Be 1
     }
 
+    It 'permite deshacer el antiguo tweak de hora tras retirarlo del catálogo' {
+        $entry = [pscustomobject]@{
+            Tipo = 'registro'
+            TweakId = 'set-time-utc'
+            Ruta = 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation'
+            Nombre = 'RealTimeIsUniversal'
+            Existia = $false
+            TipoValor = 'DWord'
+        }
+
+        { Test-HistoryEntryMatchesCatalog -Entrada $entry } | Should -Not -Throw
+    }
+
+    It 'limita el deshacer del antiguo tweak de hora al valor exacto del reloj del BIOS' {
+        $entry = [pscustomobject]@{
+            Tipo = 'registro'
+            TweakId = 'set-time-utc'
+            Ruta = 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation'
+            Nombre = 'UnexpectedValue'
+            Existia = $false
+            TipoValor = 'DWord'
+        }
+
+        { Test-HistoryEntryMatchesCatalog -Entrada $entry } | Should -Throw
+    }
+
     It 'valida el historial dinámico de Nagle sin depender de que el adaptador esté activo' {
         $tweak = [pscustomobject]@{
             id = 'test-nagle-catalog'

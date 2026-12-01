@@ -470,10 +470,6 @@
                                        "nombre":  "Disattiva ottimizzazioni a schermo intero",
                                        "descripcion":  "Pu? ridurre la latenza in alcuni giochi, ma causare sfarfallio o colori anomali su alcuni monitor."
                                    },
-                   "set-time-utc":  {
-                                        "nombre":  "Orologio BIOS in UTC",
-                                        "descripcion":  "Solo per doppio avvio con Linux. Senza Linux, l\u0027orario di Windows sar? sfasato."
-                                    },
                    "disable-telemetry":  {
                                              "nombre":  "Riduci la telemetria",
                                              "descripcion":  "Richiede il livello di dati diagnostici Obbligatorio; non disattiva completamente la telemetria."

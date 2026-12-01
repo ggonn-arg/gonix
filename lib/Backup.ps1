@@ -126,23 +126,28 @@ function Test-HistoryEntryMatchesCatalog {
 
     switch ([string]$Entrada.Tipo) {
         'registro' {
-            $tweak = Get-TweakById -Id $tweakId
-            if (-not $tweak -or $tweak.tipo -ne 'registro') { throw "Tweak de registro desconocido: '$tweakId'." }
-            if ($tweak.cambiosDinamicos -eq 'nagle') {
-                $prefix = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\'
-                $ruta = [string]$Entrada.Ruta
-                $guid = if ($ruta.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
-                    $ruta.Substring($prefix.Length).Trim('{}')
-                } else { '' }
-                $parsedGuid = [guid]::Empty
-                $catalogMatch = [guid]::TryParse($guid, [ref]$parsedGuid) -and
-                    [string]$Entrada.Nombre -in @('TcpAckFrequency','TCPNoDelay')
+            if ($tweakId -ceq 'set-time-utc') {
+                $catalogMatch = [string]$Entrada.Ruta -ieq 'HKLM:\SYSTEM\CurrentControlSet\Control\TimeZoneInformation' -and
+                    [string]$Entrada.Nombre -ieq 'RealTimeIsUniversal'
             } else {
-                $cambios = @($tweak.cambios)
-                $catalogMatch = @($cambios | Where-Object {
-                    [string]$_.ruta -ieq [string]$Entrada.Ruta -and
-                    [string]$_.nombre -ieq [string]$Entrada.Nombre
-                }).Count -gt 0
+                $tweak = Get-TweakById -Id $tweakId
+                if (-not $tweak -or $tweak.tipo -ne 'registro') { throw "Tweak de registro desconocido: '$tweakId'." }
+                if ($tweak.cambiosDinamicos -eq 'nagle') {
+                    $prefix = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\'
+                    $ruta = [string]$Entrada.Ruta
+                    $guid = if ($ruta.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) {
+                        $ruta.Substring($prefix.Length).Trim('{}')
+                    } else { '' }
+                    $parsedGuid = [guid]::Empty
+                    $catalogMatch = [guid]::TryParse($guid, [ref]$parsedGuid) -and
+                        [string]$Entrada.Nombre -in @('TcpAckFrequency','TCPNoDelay')
+                } else {
+                    $cambios = @($tweak.cambios)
+                    $catalogMatch = @($cambios | Where-Object {
+                        [string]$_.ruta -ieq [string]$Entrada.Ruta -and
+                        [string]$_.nombre -ieq [string]$Entrada.Nombre
+                    }).Count -gt 0
+                }
             }
             if (-not $catalogMatch) { throw "El cambio de registro de '$tweakId' no coincide con el catálogo." }
             if ($Entrada.Existia -isnot [bool]) { throw "El historial de '$tweakId' no contiene un estado anterior válido." }

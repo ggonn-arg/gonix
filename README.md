@@ -31,7 +31,6 @@
 - [Cómo funciona "Deshacer"](#cómo-funciona-deshacer)
 - [Seguridad y transparencia](#seguridad-y-transparencia)
 - [Preguntas frecuentes](#preguntas-frecuentes)
-- [Agregar tus propios tweaks](#agregar-tus-propios-tweaks)
 - [Estructura del proyecto](#estructura-del-proyecto)
 - [Aviso legal](#aviso-legal)
 
@@ -210,41 +209,6 @@ Es una acción cuyo estado no se puede leer directamente (por ejemplo, planes de
 Probá cerrar sesión y volver a entrar, o reiniciar. El detalle (`d N`) indica cuáles lo necesitan.
 
 ---
-
-## Agregar tus propios tweaks
-
-Todo el menú se genera desde los JSON, así que agregar un tweak es agregar un bloque. Ejemplo en `tweaks\sistema.json`:
-
-```json
-{
-  "id": "mi-tweak",
-  "nombre": "Nombre corto y claro",
-  "descripcion": "Qué hace y qué efecto tiene.",
-  "categoria": "sistema",
-  "riesgo": "bajo",
-  "requiere": "sesion",
-  "tipo": "registro",
-  "cambios": [
-    {
-      "ruta": "HKCU:\\Software\\Ejemplo",
-      "nombre": "MiValor",
-      "valor": 1,
-      "tipoValor": "DWord"
-    }
-  ]
-}
-```
-
-- `categoria`: `privacidad`, `sistema`, `rendimiento` o `avanzado`. Debe coincidir con el archivo.
-- `riesgo`: `bajo`, `medio` o `alto`.
-- `requiere`: `reinicio`, `sesion` o `null`.
-- Para **borrar** un valor, usá `"eliminar": true` en lugar de `valor`.
-- Si un cambio borrado debe poder restablecerse sin historial, definí también `restablecer` con su `valor` y `tipoValor`; opcionalmente, `validarExiste` puede exigir que exista un archivo antes de escribirlo.
-- Para acciones más complejas (servicios, planes de energía, DNS), usá `"tipo": "accion"` y agregá un manejador con `Apply`, `Undo` y, opcionalmente, `Test` en `lib\Core.ps1`.
-- Para sumarlo a un perfil, agregá su `id` en `profiles\<perfil>.json`.
-- Para que el tweak aparezca traducido, agregá su nombre y descripción por `id` en `locales\es-AR.json` y `locales\en-US.json`.
-
-Al iniciar, Gonix avisa si un perfil menciona un tweak que no existe.
 
 ---
 

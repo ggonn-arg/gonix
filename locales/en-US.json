@@ -557,10 +557,6 @@
                                        "nombre":  "Disable fullscreen optimizations",
                                        "descripcion":  "May reduce latency in some games, but may cause flickering or unusual colors on certain monitors."
                                    },
-                   "set-time-utc":  {
-                                        "nombre":  "Set BIOS clock to UTC",
-                                        "descripcion":  "Only for dual booting with Linux. If you do not have Linux, the Windows clock will be inaccurate."
-                                    },
                    "disable-telemetry":  {
                                              "nombre":  "Reduce telemetry",
                                              "descripcion":  "Requests the Required diagnostic data level; it does not disable telemetry completely. The Off level is available only in Enterprise, Education, and Server editions."

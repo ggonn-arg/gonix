@@ -470,10 +470,6 @@
                                        "nombre":  "Vollbildoptimierungen deaktivieren",
                                        "descripcion":  "Kann die Latenz senken, bei bestimmten Monitoren aber Flimmern oder ungew?hnliche Farben verursachen."
                                    },
-                   "set-time-utc":  {
-                                        "nombre":  "BIOS-Uhr auf UTC setzen",
-                                        "descripcion":  "Nur f?r Dual Boot mit Linux. Ohne Linux kann die Windows-Uhr falsch gehen."
-                                    },
                    "disable-telemetry":  {
                                              "nombre":  "Telemetrie reduzieren",
                                              "descripcion":  "Setzt die erforderliche Diagnosedatenstufe; deaktiviert nicht jede Telemetrie."

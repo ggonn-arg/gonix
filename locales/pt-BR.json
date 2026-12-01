@@ -470,10 +470,6 @@
                                        "nombre":  "Desativar otimizações de tela cheia",
                                        "descripcion":  "Pode reduzir latência em alguns jogos, mas causar oscilações ou cores anormais em certos monitores."
                                    },
-                   "set-time-utc":  {
-                                        "nombre":  "Relógio da BIOS em UTC",
-                                        "descripcion":  "Somente para dual boot com Linux. Sem Linux, o horário do Windows ficará incorreto."
-                                    },
                    "disable-telemetry":  {
                                              "nombre":  "Reduzir telemetria",
                                              "descripcion":  "Solicita o nível Obrigatório de dados de diagnóstico; não desativa completamente a telemetria."

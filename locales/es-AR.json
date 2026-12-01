@@ -535,10 +535,6 @@
                                        "nombre":  "Desactivar optimizaciones de pantalla completa",
                                        "descripcion":  "Puede bajar la latencia en algunos juegos, pero también causar parpadeos o colores raros en ciertos monitores."
                                    },
-                   "set-time-utc":  {
-                                        "nombre":  "Reloj del BIOS en UTC",
-                                        "descripcion":  "Solo para doble arranque con Linux. Si no tenés Linux, la hora de Windows quedará desfasada."
-                                    },
                    "disable-telemetry":  {
                                              "nombre":  "Reducir la telemetría",
                                              "descripcion":  "Solicita el nivel Requerido de datos de diagnóstico; no apaga la telemetría por completo. El nivel apagado solo está disponible en Enterprise, Education y Server, y esto no controla los datos de otras aplicaciones."
