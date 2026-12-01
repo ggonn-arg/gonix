@@ -14,10 +14,10 @@
   {
     "id": "win32-priority-separation",
     "nombre": "Priorizar el programa en primer plano",
-    "descripcion": "Valor 0x28 (40): turnos de CPU cortos y fijos. Efecto sutil; en equipos con muchas tareas de fondo puede ir peor.",
+    "descripcion": "Valor 0x26 (38): turnos de CPU cortos y fijos. Efecto sutil; en equipos con muchas tareas de fondo puede ir peor.",
     "categoria": "avanzado", "riesgo": "alto", "requiere": "reinicio", "tipo": "registro",
     "cambios": [
-      { "ruta": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl", "nombre": "Win32PrioritySeparation", "valor": 40, "tipoValor": "DWord" }
+      { "ruta": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\PriorityControl", "nombre": "Win32PrioritySeparation", "valor": 38, "tipoValor": "DWord" }
     ]
   },
   {
@@ -39,5 +39,41 @@
     "cambios": [
       { "ruta": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\TimeZoneInformation", "nombre": "RealTimeIsUniversal", "valor": 1, "tipoValor": "DWord" }
     ]
+  },
+  {
+    "id": "spooler-manual-no-printers",
+    "nombre": "Cola de impresión en Manual (sin impresoras)",
+    "descripcion": "Solo cambia Spooler a Manual si no hay impresoras instaladas. No detiene el servicio si ya está en ejecución.",
+    "categoria": "avanzado", "riesgo": "medio", "requiere": null, "tipo": "accion", "accion": "spooler-manual-no-printers"
+  },
+  {
+    "id": "fax-manual",
+    "nombre": "Servicio Fax en Manual",
+    "descripcion": "Evita el inicio automático de Fax; solo si el servicio existe y no está deshabilitado. No lo detiene si está en ejecución.",
+    "categoria": "avanzado", "riesgo": "bajo", "requiere": null, "tipo": "accion", "accion": "fax-manual"
+  },
+  {
+    "id": "retaildemo-manual",
+    "nombre": "RetailDemo en Manual",
+    "descripcion": "Cambia RetailDemo a Manual solo si existe y no está en ejecución; no interfiere con el modo de demostración activo.",
+    "categoria": "avanzado", "riesgo": "bajo", "requiere": null, "tipo": "accion", "accion": "retaildemo-manual"
+  },
+  {
+    "id": "location-service-manual",
+    "nombre": "Servicio de ubicación en Manual (ubicación bloqueada)",
+    "descripcion": "Solo cambia lfsvc a Manual si Windows o el usuario bloqueó la ubicación. No modifica permisos ni detiene el servicio.",
+    "categoria": "avanzado", "riesgo": "medio", "requiere": null, "tipo": "accion", "accion": "location-service-manual"
+  },
+  {
+    "id": "insider-service-manual",
+    "nombre": "Windows Insider en Manual (fuera del programa)",
+    "descripcion": "Solo cambia wisvc a Manual si no detecta inscripción en Windows Insider. No detiene el servicio si está en ejecución.",
+    "categoria": "avanzado", "riesgo": "bajo", "requiere": null, "tipo": "accion", "accion": "insider-service-manual"
+  },
+  {
+    "id": "sysmain-manual-ssd",
+    "nombre": "SysMain en Manual (SSD)",
+    "descripcion": "Solo cambia SysMain a Manual si Windows detecta un SSD. En discos HDD o si no se puede detectar el tipo de disco, no actúa.",
+    "categoria": "avanzado", "riesgo": "medio", "requiere": null, "tipo": "accion", "accion": "sysmain-manual-ssd"
   }
 ]

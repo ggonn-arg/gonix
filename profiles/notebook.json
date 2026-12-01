@@ -1,6 +1,6 @@
 {
   "nombre": "Notebook",
-  "descripcion": "Ajustes de privacidad y procesos en segundo plano pensados para cuidar la batería. No desactiva la hibernación ni fuerza planes de alto consumo.",
+  "descripcion": "Incluye el perfil Recomendado y limita algunas apps y procesos en segundo plano; algunas apps de la Tienda pueden dejar de enviar avisos. Conserva la hibernación y no fuerza planes de alto consumo ni promete más batería.",
   "tweaks": [
     "disable-telemetry",
     "disable-start-suggestions",
@@ -10,6 +10,9 @@
     "disable-background-apps",
     "disable-advertising-id",
     "disable-tailored-experiences",
-    "disable-edge-background"
+    "disable-edge-background",
+    "disable-feedback",
+    "show-file-extensions",
+    "enable-end-task"
   ]
 }

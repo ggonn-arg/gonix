@@ -211,6 +211,61 @@ Describe 'Historial de tweaks de registro' {
         $remaining[0].Lote | Should -Be $primerLote
     }
 
+    It 'rechaza deshacer si la ruta del historial no coincide con el tweak catalogado' {
+        $tweak = [pscustomobject]@{
+            id = 'test-catalog-guard'
+            tipo = 'registro'
+            cambios = @([pscustomobject]@{
+                ruta = $script:testKey
+                nombre = 'CatalogValue'
+                valor = 1
+                tipoValor = 'DWord'
+            })
+        }
+        $script:TweakIndex[$tweak.id] = $tweak
+        $entry = [pscustomobject]@{
+            Lote = 'test'
+            Tipo = 'registro'
+            TweakId = $tweak.id
+            Ruta = 'HKCU:\Software\GonixPester\Unexpected'
+            Nombre = 'CatalogValue'
+            Existia = $false
+            TipoValor = 'DWord'
+        }
+        Write-History -Lista @($entry)
+
+        $result = Undo-Lote -Lote 'test'
+
+        $result.Fallos | Should -Be 1
+        @((Read-History)).Count | Should -Be 1
+    }
+
+    It 'valida el historial dinámico de Nagle sin depender de que el adaptador esté activo' {
+        $tweak = [pscustomobject]@{
+            id = 'test-nagle-catalog'
+            tipo = 'registro'
+            cambiosDinamicos = 'nagle'
+        }
+        $script:TweakIndex[$tweak.id] = $tweak
+        $entry = [pscustomobject]@{
+            Tipo = 'registro'
+            TweakId = $tweak.id
+            Ruta = 'HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces\{12345678-1234-1234-1234-123456789012}'
+            Nombre = 'TCPNoDelay'
+            Existia = $false
+            TipoValor = 'DWord'
+        }
+
+        { Test-HistoryEntryMatchesCatalog -Entrada $entry } | Should -Not -Throw
+    }
+
+    It 'ignora el historial cuyo propietario no es de confianza' {
+        Mock Test-GonixTrustedHistoryOwner { return $false }
+        Write-History -Lista @([pscustomobject]@{ Lote = 'test'; TweakId = 'unsafe' })
+
+        @(Read-History).Count | Should -Be 0
+    }
+
     It 'elimina al desactivar un valor que no existia antes' {
         $tweak = [pscustomobject]@{
             id = 'test-toggle-remove'
@@ -337,6 +392,204 @@ Describe 'Historial de tweaks de registro' {
         (Get-ItemPropertyValue -LiteralPath $script:testKey -Name 'TestApp') | Should -Be 'new.exe'
         @((Read-History) | Where-Object { $_.Tipo -eq 'inicio-registro' }).Count | Should -Be 1
     }
+
+    It 'acepta historial Run de HKLM solo para la ruta permitida' {
+        $testRoot = $env:GONIX_TEST_DATA_ROOT
+        Remove-Item Env:GONIX_TEST_DATA_ROOT
+        try {
+            $allowedPath = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'
+            $entry = [pscustomobject]@{
+                Tipo = 'inicio-registro'
+                TweakId = (Get-StartupItemId -Fuente 'registro' -Identidad "$allowedPath|GonixTest")
+                Nombre = 'GonixTest'
+                Ruta = $allowedPath
+                NombreValor = 'GonixTest'
+                Existia = $true
+                TipoValor = 'String'
+                ValorAnterior = 'test.exe'
+            }
+            { Test-HistoryEntryMatchesCatalog -Entrada $entry } | Should -Not -Throw
+
+            $entry.Ruta = 'HKLM:\Software\Gonix\Unlisted'
+            $entry.TweakId = Get-StartupItemId -Fuente 'registro' -Identidad "$($entry.Ruta)|GonixTest"
+            { Test-HistoryEntryMatchesCatalog -Entrada $entry } | Should -Throw
+        }
+        finally { $env:GONIX_TEST_DATA_ROOT = $testRoot }
+    }
+
+    It 'detecta únicamente tweaks conocidos del historial que ya no están aplicados' {
+        $tweak = [pscustomobject]@{
+            id = 'test-reverted'
+            nombre = 'Tweak revertido'
+            tipo = 'registro'
+            cambios = @([pscustomobject]@{
+                ruta = $script:testKey
+                nombre = 'RevertedValue'
+                valor = 1
+                tipoValor = 'DWord'
+            })
+        }
+        $script:TweakIndex[$tweak.id] = $tweak
+        Write-History -Lista @(
+            [pscustomobject]@{ TweakId = $tweak.id; Fecha = '2026-01-01'; Tipo = 'registro' }
+            [pscustomobject]@{ TweakId = 'unknown'; Fecha = '2026-01-01'; Tipo = 'registro' }
+        )
+
+        $reverted = @(Get-GonixRevertedTweaks)
+        $reverted.Count | Should -Be 1
+        $reverted[0].Id | Should -Be $tweak.id
+        $reverted[0].Nombre | Should -Be $tweak.nombre
+    }
+
+    It 'desactiva y reactiva una tarea de inicio conservando su XML original' {
+        $script:scheduledState = 'Ready'
+        $script:scheduledXml = '<Task><Trigger>logon</Trigger></Task>'
+        $script:scheduledTaskPath = '\GonixTest\'
+        $script:scheduledTaskName = 'TestLogin'
+        $startupFolder = Join-Path $env:GONIX_TEST_DATA_ROOT 'Task-Startup'
+        New-Item -ItemType Directory -Path $startupFolder -Force | Out-Null
+        Mock Get-ScheduledTask {
+            [pscustomobject]@{
+                TaskPath = $script:scheduledTaskPath
+                TaskName = $script:scheduledTaskName
+                State = $script:scheduledState
+                Triggers = @([pscustomobject]@{
+                    CimClass = [pscustomobject]@{ CimClassName = 'MSFT_TaskLogonTrigger' }
+                })
+                Actions = @([pscustomobject]@{ Execute = 'test.exe' })
+            }
+        }
+        Mock Export-ScheduledTask { $script:scheduledXml }
+        Mock Disable-ScheduledTask { $script:scheduledState = 'Disabled' }
+        Mock Enable-ScheduledTask { $script:scheduledState = 'Ready' }
+
+        $items = @(Get-StartupItems -RunKey $script:testKey -StartupFolder $startupFolder -IncludeScheduledTasks $true)
+        $item = $items | Where-Object { $_.TaskName -eq $script:scheduledTaskName } | Select-Object -First 1
+        $item | Should -Not -BeNullOrEmpty
+        $staleHash = $item.XmlHash
+        $item.XmlHash = ('f' * 64)
+        { Toggle-StartupItem -Item $item } | Should -Throw
+        $item.XmlHash = $staleHash
+        Toggle-StartupItem -Item $item
+        $script:scheduledState | Should -Be 'Disabled'
+
+        $disabled = @(Get-StartupItems -RunKey $script:testKey -StartupFolder $startupFolder -IncludeScheduledTasks $true) |
+            Where-Object { $_.Id -eq $item.Id } | Select-Object -First 1
+        $disabled.Estado | Should -Be 'Desactivado'
+        Toggle-StartupItem -Item $disabled
+        $script:scheduledState | Should -Be 'Ready'
+        @((Read-History) | Where-Object { $_.Tipo -eq 'tarea-programada' }).Count | Should -Be 0
+    }
+
+    It 'revierte la preferencia de alto rendimiento de un juego y conserva otras opciones' {
+        $exePath = Join-Path $env:GONIX_TEST_DATA_ROOT 'Game.exe'
+        Set-Content -LiteralPath $exePath -Value 'test exe' -Encoding ASCII
+        $script:gpuPreferenceExists = $true
+        $script:gpuPreferenceValue = 'AllowHighPerformance=1;GpuPreference=1;'
+        Mock Get-RegState {
+            [pscustomobject]@{
+                Existe = $script:gpuPreferenceExists
+                Valor = $script:gpuPreferenceValue
+                Tipo = 'String'
+            }
+        }
+        Mock Set-RegValue {
+            $script:gpuPreferenceExists = $true
+            $script:gpuPreferenceValue = [string]$Valor
+        }
+        Mock Remove-RegValue { $script:gpuPreferenceExists = $false; $script:gpuPreferenceValue = '' }
+
+        $result = Set-GonixPerGameGpuPreference -ExePath $exePath
+        $result.YaAplicada | Should -BeFalse
+        $script:gpuPreferenceValue | Should -Be 'AllowHighPerformance=1;GpuPreference=2;'
+        $entry = @(Read-History) | Where-Object { $_.TweakId -eq $result.Id } | Select-Object -Last 1
+        (Undo-Tweak -TweakId $result.Id).Fallos | Should -Be 0
+        $script:gpuPreferenceValue | Should -Be 'AllowHighPerformance=1;GpuPreference=1;'
+    }
+
+    It 'no revierte una preferencia GPU que el usuario cambió después' {
+        $entry = [pscustomobject]@{
+            Tipo = 'gpu-preferencia'
+            TweakId = (Get-GonixGpuPreferenceId -ExePath 'C:\Games\Game.exe')
+            ExePath = 'C:\Games\Game.exe'
+            Ruta = 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences'
+            NombreValor = 'C:\Games\Game.exe'
+            Existia = $false
+            ValorAnterior = ''
+            TipoAnterior = ''
+            ValorNuevo = 'GpuPreference=2;'
+            TipoValor = 'String'
+        }
+        Mock Get-RegState { [pscustomobject]@{ Existe = $true; Valor = 'GpuPreference=1;'; Tipo = 'String' } }
+        Mock Remove-RegValue {}
+
+        { Invoke-HistoryUndoEntry -Entrada $entry } | Should -Throw
+        Should -Invoke Remove-RegValue -Times 0 -Exactly
+    }
+}
+
+Describe 'Configuración de línea de comandos' {
+    BeforeEach {
+        $script:previousConfigIndex = $script:TweakIndex
+        $script:previousConfigTweaks = $script:Tweaks
+        $script:previousConfigLanguage = $script:GonixLanguageCode
+        $script:TweakIndex = @{
+            'config-active' = [pscustomobject]@{ id = 'config-active'; nombre = 'Active'; tipo = 'registro' }
+            'config-inactive' = [pscustomobject]@{ id = 'config-inactive'; nombre = 'Inactive'; tipo = 'registro' }
+        }
+        $script:Tweaks = @($script:TweakIndex.Values)
+        $script:GonixLanguageCode = 'es-AR'
+        $script:configPath = Join-Path $env:GONIX_TEST_DATA_ROOT 'gonix-config-test.json'
+        Remove-Item -LiteralPath $script:configPath -Force -ErrorAction SilentlyContinue
+    }
+
+    AfterEach {
+        $script:TweakIndex = $script:previousConfigIndex
+        $script:Tweaks = $script:previousConfigTweaks
+        $script:GonixLanguageCode = $script:previousConfigLanguage
+        Remove-Item -LiteralPath $script:configPath -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'exporta solo tweaks activos y no sobrescribe un archivo existente' {
+        Mock Test-TweakApplied { $Tweak.id -eq 'config-active' }
+
+        $result = Export-GonixConfig -Path $script:configPath
+        $config = Read-JsonObject $script:configPath
+
+        $result.Tweaks | Should -Be 1
+        $config.schemaVersion | Should -Be 1
+        @($config.tweaks) | Should -Contain 'config-active'
+        @($config.tweaks) | Should -Not -Contain 'config-inactive'
+        { Export-GonixConfig -Path $script:configPath } | Should -Throw '*ya existe*'
+    }
+
+    It 'valida el catálogo antes de pedir confirmación e importar' {
+        Set-Content -LiteralPath $script:configPath -Value '{"schemaVersion":1,"language":"en-US","tweaks":["unknown-id"]}' -Encoding UTF8
+        Mock Confirm-Gonix { return $true }
+
+        { Invoke-GonixConfigImport -Path $script:configPath } | Should -Throw
+        Should -Invoke Confirm-Gonix -Times 0 -Exactly
+    }
+
+    It 'confirma antes de aplicar y cambia el idioma solo en una importación aprobada' {
+        Set-Content -LiteralPath $script:configPath -Value '{"schemaVersion":1,"language":"en-US","tweaks":["config-active"]}' -Encoding UTF8
+        $script:importedConfigIds = @()
+        $script:importedConfigLanguage = ''
+        Mock Confirm-Gonix { return $true }
+        Mock Invoke-TweakSet { $script:importedConfigIds = @($Ids) }
+        Mock Get-TweakAppliedState { return $true }
+        Mock Set-GonixLanguage { $script:importedConfigLanguage = $LanguageCode }
+        Mock Apply-GonixCatalogLocalization {}
+        Mock Write-Info {}
+        Mock Write-Ok {}
+        Mock Write-Host {}
+
+        $result = Invoke-GonixConfigImport -Path $script:configPath
+
+        $result | Should -BeTrue
+        $script:importedConfigIds | Should -Contain 'config-active'
+        $script:importedConfigLanguage | Should -Be 'en-US'
+    }
 }
 
 Describe 'Administracion de aplicaciones con WinGet' {
@@ -436,6 +689,62 @@ Describe 'Reversion de cambios de red' {
     }
 }
 
+Describe 'Compatibilidad de Core Parking' {
+    It 'omite la acción y no guarda historial si el plan no expone la opción' {
+        Mock Get-ActiveSchemeGuid { return '11111111-2222-3333-4444-555555555555' }
+        Mock powercfg.exe { $global:LASTEXITCODE = 1; 'No se encontró el ajuste.' }
+        Mock Write-Log {}
+
+        Start-Lote
+        $tweak = [pscustomobject]@{
+            id = 'disable-core-parking'
+            nombre = 'Desactivar Core Parking'
+            tipo = 'accion'
+            accion = 'core-parking-off'
+        }
+        $result = Invoke-TweakApply -Tweak $tweak
+
+        $result.Estado | Should -Be 'omitido'
+        $result.Mensaje | Should -Match 'no expone Core Parking'
+        $script:Pendientes.Count | Should -Be 0
+        Should -Invoke powercfg.exe -Times 1 -Exactly -ParameterFilter { $args -contains '/query' }
+    }
+}
+
+Describe 'Reversión del plan Máximo rendimiento' {
+    It 'no intenta borrar el plan duplicado si ya no está instalado' {
+        $previous = '11111111-2222-3333-4444-555555555555'
+        $duplicate = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+        Mock Get-PowerSchemeGuids { return @($previous) }
+        Mock Get-ActiveSchemeGuid { return $previous }
+        Mock powercfg.exe { $global:LASTEXITCODE = 0 }
+
+        $undo = $script:Acciones['plan-ultimate'].Undo
+        & $undo @{ Anterior = $previous; Nuevo = $duplicate }
+
+        Should -Invoke powercfg.exe -Times 0 -Exactly -ParameterFilter { $args -contains '-delete' }
+        Should -Invoke powercfg.exe -Times 0 -Exactly -ParameterFilter { $args -contains '-setactive' }
+    }
+
+    It 'mantiene el plan activo si el plan anterior ya no existe' {
+        $active = '11111111-2222-3333-4444-555555555555'
+        $duplicate = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+        Mock Get-PowerSchemeGuids { return @($active, $duplicate) }
+        Mock Get-ActiveSchemeGuid { return $active }
+        Mock powercfg.exe { $global:LASTEXITCODE = 0 }
+        Mock Write-Warn {}
+
+        $undo = $script:Acciones['plan-ultimate'].Undo
+        & $undo @{ Anterior = '99999999-8888-7777-6666-555555555555'; Nuevo = $duplicate }
+
+        Should -Invoke Write-Warn -Times 1 -Exactly
+        Should -Invoke powercfg.exe -Times 0 -Exactly -ParameterFilter { $args -contains '-setactive' }
+        Should -Invoke powercfg.exe -Times 1 -Exactly -ParameterFilter {
+            $args -contains '-delete' -and $args -contains $duplicate
+        }
+    }
+}
+
 Describe 'Administracion de funciones opcionales de Windows' {
     BeforeEach {
         Mock Test-Admin { return $true }
@@ -515,12 +824,16 @@ Describe 'Administracion de funciones opcionales de Windows' {
     }
 
     It 'restaura el estado anterior de una función desde el historial' {
+        Mock Get-GonixOptionalFeatureDefinitions {
+            @([pscustomobject]@{ FeatureName = 'TestFeature' })
+        }
         Mock Get-WindowsOptionalFeature { [pscustomobject]@{ State = 'Enabled' } }
         Mock Disable-WindowsOptionalFeature { [pscustomobject]@{ RestartNeeded = $false } }
         Mock Write-Log {}
 
         $entry = [pscustomobject]@{
             Tipo = 'windows-feature'
+            TweakId = 'windows-feature:TestFeature'
             FeatureName = 'TestFeature'
             EstadoAnterior = 'Disabled'
         }
@@ -533,13 +846,35 @@ Describe 'Administracion de funciones opcionales de Windows' {
 }
 
 Describe 'Seguridad basica del proyecto' {
-    It 'el lanzador resuelve main a un SHA y descarga el ZIP de ese commit' {
+    It 'lee una versión semántica del archivo VERSION' {
+        Get-GonixVersion | Should -Match '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$'
+    }
+
+    It 'limita la ACL de datos a Administradores y SYSTEM' {
+        $script:capturedAcl = $null
+        Mock Get-Acl { New-Object System.Security.AccessControl.DirectorySecurity }
+        Mock Set-Acl { $script:capturedAcl = $AclObject }
+
+        Set-GonixProtectedAcl -Path 'C:\Gonix-Test' -Directory
+
+        $script:capturedAcl.AreAccessRulesProtected | Should -BeTrue
+        $script:capturedAcl.GetOwner([Security.Principal.SecurityIdentifier]).Value | Should -Be 'S-1-5-32-544'
+        $sids = @($script:capturedAcl.Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value })
+        $sids.Count | Should -Be 2
+        $sids | Should -Contain 'S-1-5-32-544'
+        $sids | Should -Contain 'S-1-5-18'
+    }
+
+    It 'el lanzador descarga el Release y comprueba su SHA-256 antes de ejecutar' {
         $launcher = Get-Content -LiteralPath (Join-Path $script:root 'Lanzador.ps1') -Raw -Encoding UTF8
-        $launcher | Should -Match '/commits/main'
-        $launcher | Should -Match '\$ref = \[string\]\$commit\.sha'
-        $launcher | Should -Match '\{40\}'
-        $launcher | Should -Match 'archive/\$ref\.zip'
-        ($launcher -split "`n" | Where-Object { $_ -match 'Invoke-Expression|irm .*\\|.*iex|releases/download' }).Count | Should -Be 0
+        $launcher | Should -Match '/releases/latest'
+        $launcher | Should -Match 'gonix\.zip'
+        $launcher | Should -Match 'gonix\.zip\.sha256'
+        $launcher | Should -Match 'Get-FileHash.*SHA256'
+        $launcher | Should -Match 'SecurityProtocolType\]::Tls12'
+        $launcher | Should -Match 'Start-Process.*Verb RunAs'
+        $launcher | Should -Not -Match '/commits/main|archive/\$ref\.zip'
+        ($launcher -split "`n" | Where-Object { $_ -match 'Invoke-Expression|irm .*\\|.*iex' }).Count | Should -Be 0
     }
 
     It 'no usa Invoke-Expression en los scripts activos' {
@@ -575,14 +910,36 @@ Describe 'Seguridad basica del proyecto' {
         $ui | Should -Match 'APLICACIONES'
         $ui | Should -Match 'MANTENIMIENTO'
         $ui | Should -Match 'Elegir ajustes manualmente'
-        $ui | Should -Not -Match '\$script:InfoSistema'
-        $ui | Should -Not -Match "Write-MenuItem '9'"
+        $ui | Should -Match '\$script:InfoSistema'
+        $ui | Should -Match '\$script:InfoGPU'
+        $ui | Should -Match "Write-MenuItem '9' 'Detectar ajustes revertidos'"
         $ui | Should -Match 'Get-TweaksByCategory'
-        $mainMenu = [regex]::Match($ui, '(?s)function Show-MainMenu \{(.*?)function Show-GonixSupport').Groups[1].Value
+        $mainMenu = [regex]::Match($ui, '(?s)function Show-MainMenu \{(.*?)function Show-LanguageMenu').Groups[1].Value
         $menuNumbers = [regex]::Matches($mainMenu, "Write-MenuItem '(\d)'") | ForEach-Object { $_.Groups[1].Value }
-        ($menuNumbers -join ',') | Should -Be '1,2,3,4,5,6,7,8,0'
+        ($menuNumbers -join ',') | Should -Be '1,2,3,4,5,6,7,8,9,0'
         $mainMenu | Should -Match "Write-MenuItem 'K' 'Apoyar Gonix \(voluntario\)'"
+        $mainMenu | Should -Match "Write-MenuItem 'L' 'Cambiar idioma'"
         $mainMenu | Should -Match "'k' \{ Show-GonixSupport \}"
+        $mainMenu | Should -Match "'l' \{ Show-LanguageMenu \}"
+    }
+
+    It 'muestra las especificaciones locales bajo el titulo del banner' {
+        $infoAnterior = $script:InfoSistema
+        $gpuAnterior = $script:InfoGPU
+        $script:InfoSistema = 'Windows 11 Pro | CPU de prueba | RAM: 16 GB'
+        $script:InfoGPU = 'GPU de prueba'
+        $script:bannerLines = New-Object System.Collections.ArrayList
+        Mock Clear-Host {}
+        Mock Write-Host { [void]$script:bannerLines.Add([string]$Object) }
+
+        try {
+            Write-Banner
+            ($script:bannerLines -join "`n") | Should -Match '(?s)Windows 11 Pro.*CPU de prueba.*RAM: 16 GB.*GPU: GPU de prueba'
+        }
+        finally {
+            $script:InfoSistema = $infoAnterior
+            $script:InfoGPU = $gpuAnterior
+        }
     }
 
     It 'ofrece ambos enlaces y solo los abre cuando se eligen' {
@@ -634,6 +991,277 @@ Describe 'Seguridad basica del proyecto' {
         @($invalid).Count | Should -Be 0
     }
 
+    It 'cada idioma tiene traducciones para todos los perfiles y tweaks' {
+        $profileIds = @(Get-ChildItem -LiteralPath (Join-Path $script:root 'profiles') -Filter *.json |
+            ForEach-Object { $_.BaseName })
+        $requiredText = New-Object System.Collections.Generic.List[string]
+        $sourceFiles = @(Get-ChildItem -LiteralPath (Join-Path $script:root 'lib') -Filter *.ps1 |
+            ForEach-Object { $_.FullName })
+        $textPatterns = @(
+            "(?m)\bTF\s+'([^']*)'",
+            '(?m)\bTF\s+"([^"]*)"',
+            "(?m)\bT\s+'([^']*)'",
+            "(?m)\b(?:Write-Info|Write-Ok|Write-Warn|Write-Fail|Read-GonixInput|Confirm-Gonix)\s+'([^']*)'",
+            "(?m)\bWrite-MenuItem\s+'[^']+'\s+'([^']*)'",
+            "(?m)\bWrite-Host\s+'([^']*)'"
+        )
+        foreach ($sourceFile in $sourceFiles) {
+            $source = Get-Content -LiteralPath $sourceFile -Raw -Encoding UTF8
+            foreach ($pattern in $textPatterns) {
+                foreach ($match in [regex]::Matches($source, $pattern)) {
+                    $key = $match.Groups[1].Value.Trim()
+                    if ($key -and [regex]::IsMatch($key, '\p{L}')) { $requiredText.Add($key) }
+                }
+            }
+        }
+        foreach ($category in Read-JsonArray (Join-Path $script:root 'tweaks\apps.json')) {
+            $requiredText.Add([string]$category.categoria)
+            foreach ($app in $category.apps) { $requiredText.Add([string]$app.nombre) }
+        }
+        foreach ($app in Read-JsonArray (Join-Path $script:root 'tweaks\bloatware.json')) {
+            $requiredText.Add([string]$app.nombre)
+            if ($app.aviso) { $requiredText.Add([string]$app.aviso) }
+        }
+        $requiredText = @($requiredText | Select-Object -Unique)
+        $tweakIds = @()
+        $tweakSource = @{}
+        Get-ChildItem -LiteralPath (Join-Path $script:root 'tweaks') -Filter *.json |
+            Where-Object { $_.Name -notin @('apps.json','bloatware.json') } |
+            ForEach-Object {
+                $items = Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+                $tweakIds += @($items | ForEach-Object { $_.id })
+                foreach ($item in $items) { $tweakSource[$item.id] = $item.descripcion }
+            }
+        $profileSource = @{}
+        Get-ChildItem -LiteralPath (Join-Path $script:root 'profiles') -Filter *.json |
+            ForEach-Object {
+                $profile = Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+                $profileSource[$_.BaseName] = $profile.descripcion
+            }
+
+        foreach ($language in Get-GonixLanguages) {
+            $locale = Read-JsonObject (Join-Path $script:root "locales\$($language.Code).json")
+            $locale.code | Should -Be $language.Code
+            if ($language.Code -ne 'es-AR') {
+                foreach ($key in @(
+                    'Cambiar idioma',
+                    ('Eleg' + [char]0xED + ' un idioma'),
+                    '--- Idioma de Gonix ---',
+                    'Idioma cambiado a {0}.',
+                    'No se pudo cambiar el idioma: {0}',
+                    'Error inesperado: {0}',
+                    'Enter para salir',
+                    '{0} ({1} ajustes)',
+                    'PC: {0} | GPU: {1}'
+                )) {
+                    $locale.text.PSObject.Properties[$key] | Should -Not -BeNullOrEmpty -Because "$($language.Code): $key"
+                }
+                foreach ($key in $requiredText) {
+                    $locale.text.PSObject.Properties[$key] | Should -Not -BeNullOrEmpty -Because "$($language.Code): $key"
+                }
+            }
+            foreach ($id in $profileIds) {
+                $entry = $locale.profiles.PSObject.Properties[$id]
+                $entry | Should -Not -BeNullOrEmpty
+                $entry.Value.nombre | Should -Not -BeNullOrEmpty
+                $entry.Value.descripcion | Should -Not -BeNullOrEmpty
+                if ($language.Code -eq 'es-AR') {
+                    $entry.Value.descripcion | Should -Be $profileSource[$id] -Because "es-AR: profile $id"
+                }
+                else {
+                    $entry.Value.descripcion | Should -Not -Be $profileSource[$id] -Because "$($language.Code): profile $id"
+                }
+            }
+            foreach ($id in $tweakIds) {
+                $entry = $locale.tweaks.PSObject.Properties[$id]
+                $entry | Should -Not -BeNullOrEmpty
+                $entry.Value.nombre | Should -Not -BeNullOrEmpty
+                $entry.Value.descripcion | Should -Not -BeNullOrEmpty
+                if ($language.Code -eq 'es-AR') {
+                    $entry.Value.descripcion | Should -Be $tweakSource[$id] -Because "es-AR: tweak $id"
+                }
+                else {
+                    $entry.Value.descripcion | Should -Not -Be $tweakSource[$id] -Because "$($language.Code): tweak $id"
+                }
+            }
+            foreach ($text in $locale.text.PSObject.Properties) {
+                $sourcePlaceholders = @([regex]::Matches($text.Name, '\{(\d+)(?:[^}]*)\}') |
+                    ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ','
+                $targetPlaceholders = @([regex]::Matches([string]$text.Value, '\{(\d+)(?:[^}]*)\}') |
+                    ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ','
+                $targetPlaceholders | Should -Be $sourcePlaceholders
+            }
+        }
+    }
+
+    It 'guarda el idioma elegido y traduce las etiquetas de la interfaz' {
+        $settingsPath = Get-GonixSettingsPath
+        $settingsExisted = Test-Path -LiteralPath $settingsPath
+        $previousSettings = if ($settingsExisted) { Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 } else { $null }
+        $previousLanguage = $script:GonixLanguageCode
+        $previousLocale = $script:GonixLocale
+        $previousTweaks = $script:Tweaks
+        $previousProfiles = $script:Perfiles
+        try {
+            Set-GonixLanguage -LanguageCode 'en-US'
+            $script:GonixLanguageCode | Should -Be 'en-US'
+            (Read-JsonObject $settingsPath).language | Should -Be 'en-US'
+            Initialize-GonixLocalization
+            $script:GonixLanguageCode | Should -Be 'en-US'
+            (T 'Cambiar idioma') | Should -Not -Be 'Cambiar idioma'
+
+            $script:Tweaks = @(Read-JsonArray (Join-Path $script:root 'tweaks\rendimiento.json') |
+                Where-Object { $_.id -eq 'enable-game-mode' })
+            $profile = Read-JsonObject (Join-Path $script:root 'profiles\gaming.json')
+            $profile | Add-Member -NotePropertyName GonixId -NotePropertyValue 'gaming' -Force
+            $script:Perfiles = @($profile)
+            Apply-GonixCatalogLocalization
+            $english = Read-JsonObject (Join-Path $script:root 'locales\en-US.json')
+            $script:Tweaks[0].nombre | Should -Be $english.tweaks.'enable-game-mode'.nombre
+            $script:Perfiles[0].nombre | Should -Be $english.profiles.gaming.nombre
+        }
+        finally {
+            $script:GonixLanguageCode = $previousLanguage
+            $script:GonixLocale = $previousLocale
+            $script:Tweaks = $previousTweaks
+            $script:Perfiles = $previousProfiles
+            if ($settingsExisted) {
+                Set-Content -LiteralPath $settingsPath -Value $previousSettings -Encoding UTF8
+            }
+            else {
+                Remove-Item -LiteralPath $settingsPath -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    It 'formatea numeros segun el idioma seleccionado' {
+        $previousLanguage = $script:GonixLanguageCode
+        try {
+            $script:GonixLanguageCode = 'en-US'
+            (TF '{0:N1}' @([decimal]1.5)) | Should -Be '1.5'
+            $script:GonixLanguageCode = 'es-AR'
+            (TF '{0:N1}' @([decimal]1.5)) | Should -Be '1,5'
+        }
+        finally {
+            $script:GonixLanguageCode = $previousLanguage
+        }
+    }
+
+    It 'usa una frase de consentimiento de riesgo alto según el idioma' {
+        $previousLanguage = $script:GonixLanguageCode
+        $expected = [ordered]@{
+            'es-AR' = 'ACEPTO'
+            'en-US' = 'I ACCEPT'
+        }
+        try {
+            foreach ($code in $expected.Keys) {
+                $script:GonixLanguageCode = $code
+                (Get-GonixConsentPhrase) | Should -Be $expected[$code]
+            }
+            foreach ($code in $expected.Keys) {
+                $script:GonixLanguageCode = $code
+                (Test-GonixConsentResponse 'ACEPTO') | Should -BeTrue
+                (Test-GonixConsentResponse 'I ACCEPT') | Should -BeTrue
+            }
+        }
+        finally {
+            $script:GonixLanguageCode = $previousLanguage
+        }
+    }
+
+    It 'solo ofrece español e inglés y rechaza idiomas retirados' {
+        $languages = @(Get-GonixLanguages)
+        $languages.Count | Should -Be 2
+        @($languages.Code) | Should -Contain 'es-AR'
+        @($languages.Code) | Should -Contain 'en-US'
+        { Set-GonixLanguage -LanguageCode 'zh-CN' } | Should -Throw
+    }
+
+    It 'ignora una preferencia guardada para un idioma retirado' {
+        $settingsPath = Get-GonixSettingsPath
+        $previousSettings = if (Test-Path -LiteralPath $settingsPath) {
+            Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8
+        } else {
+            $null
+        }
+        $previousLanguage = $script:GonixLanguageCode
+        $previousLocale = $script:GonixLocale
+        $previousCulture = [Threading.Thread]::CurrentThread.CurrentUICulture
+        try {
+            [Threading.Thread]::CurrentThread.CurrentUICulture =
+                [Globalization.CultureInfo]::GetCultureInfo('en-US')
+            [pscustomobject]@{ language = 'zh-CN' } |
+                ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding UTF8
+            Mock Write-Warn {}
+
+            Initialize-GonixLocalization
+
+            $script:GonixLanguageCode | Should -Be 'en-US'
+            $script:GonixLocale.code | Should -Be 'en-US'
+        }
+        finally {
+            [Threading.Thread]::CurrentThread.CurrentUICulture = $previousCulture
+            $script:GonixLanguageCode = $previousLanguage
+            $script:GonixLocale = $previousLocale
+            if ($null -ne $previousSettings) {
+                Set-Content -LiteralPath $settingsPath -Value $previousSettings -Encoding UTF8
+            }
+            else {
+                Remove-Item -LiteralPath $settingsPath -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
+    It 'detecta inglés si Windows usa un idioma no compatible y español si es una variante de español' {
+        $previousCulture = [Threading.Thread]::CurrentThread.CurrentUICulture
+        try {
+            [Threading.Thread]::CurrentThread.CurrentUICulture =
+                [Globalization.CultureInfo]::GetCultureInfo('ru-RU')
+            Get-DetectedGonixLanguage | Should -Be 'en-US'
+            [Threading.Thread]::CurrentThread.CurrentUICulture =
+                [Globalization.CultureInfo]::GetCultureInfo('es-MX')
+            Get-DetectedGonixLanguage | Should -Be 'es-AR'
+        }
+        finally {
+            [Threading.Thread]::CurrentThread.CurrentUICulture = $previousCulture
+        }
+    }
+
+    It 'omite máximo rendimiento y Core Parking en un Ryzen 9 X3D de dos CCD' {
+        $script:ProtegeRyzenX3DDualCcd = $true
+        try {
+            foreach ($id in @('ultimate-performance-plan', 'disable-core-parking')) {
+                $tweak = [pscustomobject]@{
+                    id = $id
+                    nombre = $id
+                    tipo = 'accion'
+                    accion = if ($id -eq 'ultimate-performance-plan') { 'plan-ultimate' } else { 'core-parking-off' }
+                }
+                (Invoke-TweakApply -Tweak $tweak).Estado | Should -Be 'omitido'
+            }
+            @($script:Pendientes).Count | Should -Be 0
+        }
+        finally {
+            $script:ProtegeRyzenX3DDualCcd = $false
+        }
+    }
+
+    It 'conserva los temporales modificados en las últimas 24 horas' {
+        $cleanupRoot = Join-Path $env:GONIX_TEST_DATA_ROOT 'cleanup'
+        New-Item -ItemType Directory -Path $cleanupRoot -Force | Out-Null
+        $oldFile = Join-Path $cleanupRoot 'old.tmp'
+        $recentFile = Join-Path $cleanupRoot 'recent.tmp'
+        Set-Content -LiteralPath $oldFile -Value 'old'
+        Set-Content -LiteralPath $recentFile -Value 'recent'
+        [IO.File]::SetLastWriteTime($oldFile, (Get-Date).AddHours(-25))
+        [IO.File]::SetLastWriteTime($recentFile, (Get-Date).AddHours(-23))
+
+        Clear-FolderContents -Ruta $cleanupRoot
+
+        Test-Path -LiteralPath $oldFile | Should -BeFalse
+        Test-Path -LiteralPath $recentFile | Should -BeTrue
+    }
+
     It 'el perfil Recomendado solo incluye ajustes de riesgo bajo' {
         $catalog = @{}
         Get-ChildItem -LiteralPath (Join-Path $script:root 'tweaks') -Filter *.json |
@@ -650,14 +1278,139 @@ Describe 'Seguridad basica del proyecto' {
         }
     }
 
-    It 'el perfil Gaming incluye ajustes de FPS, latencia y energía' {
+    It 'separa Gaming de los ajustes de alto riesgo' {
         $profile = Read-JsonObject (Join-Path $script:root 'profiles\gaming.json')
+        $profile.tweaks | Should -Contain 'disable-telemetry'
+        $profile.tweaks | Should -Contain 'disable-start-suggestions'
+        $profile.tweaks | Should -Contain 'enable-end-task'
         $profile.tweaks | Should -Contain 'enable-game-mode'
         $profile.tweaks | Should -Contain 'disable-nagle-algorithm'
         $profile.tweaks | Should -Contain 'disable-usb-selective-suspend'
         $profile.tweaks | Should -Contain 'gpu-scheduling'
-        $profile.tweaks | Should -Contain 'ultimate-performance-plan'
-        $profile.tweaks | Should -Contain 'disable-core-parking'
+        $profile.tweaks | Should -Not -Contain 'ultimate-performance-plan'
+        $profile.tweaks | Should -Not -Contain 'disable-core-parking'
+        $profile.tweaks | Should -Not -Contain 'win32-priority-separation'
+
+        $advanced = Read-JsonObject (Join-Path $script:root 'profiles\gaming-avanzado.json')
+        $advanced.tweaks | Should -Contain 'ultimate-performance-plan'
+        $advanced.tweaks | Should -Contain 'disable-core-parking'
+        $advanced.tweaks | Should -Contain 'win32-priority-separation'
+        $advanced.tweaks | Should -Contain 'disable-fso'
+        @($advanced.tweaks | Select-Object -Unique).Count | Should -Be $advanced.tweaks.Count
+    }
+
+    It 'marca Nagle como experimental y de riesgo medio' {
+        $catalog = Read-JsonArray (Join-Path $script:root 'tweaks\rendimiento.json')
+        $nagle = $catalog | Where-Object { $_.id -eq 'disable-nagle-algorithm' }
+        $nagle.experimental | Should -BeTrue
+        $nagle.riesgo | Should -Be 'medio'
+        (Get-RiskSuffix $nagle) | Should -Match 'experimental'
+    }
+
+    It 'solo pone Spooler en Manual sin impresoras y guarda la reversión' {
+        $script:serviceStartCalls = New-Object System.Collections.ArrayList
+        Mock Get-CimInstance { @() }
+        Mock Get-ServiceStartup { [pscustomobject]@{ Start = 2; Delayed = $false } }
+        Mock Set-ServiceStartup {
+            [void]$script:serviceStartCalls.Add([pscustomobject]@{ Name = $Nombre; Start = $Start })
+        }
+
+        $action = $script:Acciones['spooler-manual-no-printers']
+        $data = & $action.Apply
+        $data.Servicio | Should -Be 'Spooler'
+        $data.Start | Should -Be 2
+        $script:serviceStartCalls[0].Start | Should -Be 3
+
+        & $action.Undo $data
+        $script:serviceStartCalls[1].Start | Should -Be 2
+        $script:serviceStartCalls[1].Name | Should -Be 'Spooler'
+    }
+
+    It 'no cambia Spooler cuando encuentra una impresora ni SysMain sin SSD' {
+        $script:serviceStartCalls = New-Object System.Collections.ArrayList
+        Mock Get-CimInstance {
+            switch ($ClassName) {
+                'Win32_Printer' { [pscustomobject]@{ Name = 'Printer'; DriverName = 'Test' } }
+                'MSFT_PhysicalDisk' { [pscustomobject]@{ MediaType = 3 } }
+            }
+        }
+        Mock Get-ServiceStartup { [pscustomobject]@{ Start = 2; Delayed = $false } }
+        Mock Set-ServiceStartup {
+            [void]$script:serviceStartCalls.Add([pscustomobject]@{ Name = $Nombre; Start = $Start })
+        }
+
+        $spooler = & $script:Acciones['spooler-manual-no-printers'].Apply
+        $spooler.NoAplicable | Should -BeTrue
+        Test-GonixServiceCondition -Condition 'ssd-present' | Should -BeFalse
+        @($script:serviceStartCalls).Count | Should -Be 0
+    }
+
+    It 'no administra servicios explícitamente excluidos' {
+        $core = Get-Content -LiteralPath (Join-Path $script:root 'lib\Core.ps1') -Raw -Encoding UTF8
+        foreach ($service in @(
+            'XblAuthManager','XblGameSave','XboxGipSvc','XboxNetApiSvc','WSearch','wuauserv',
+            'TabletInputService','WinDefend','Audiosrv','Dhcp','Dnscache','bthserv'
+        )) {
+            $core | Should -Not -Match ([regex]::Escape("'$service'"))
+        }
+    }
+
+    It 'omite Máximo rendimiento y Core Parking en notebooks' {
+        $previousLaptopState = $script:EsPortatil
+        $script:EsPortatil = $true
+        Mock Write-Warn {}
+        Mock Write-Log {}
+        try {
+            foreach ($id in @('ultimate-performance-plan', 'disable-core-parking')) {
+                $accion = if ($id -eq 'ultimate-performance-plan') { 'plan-ultimate' } else { 'core-parking-off' }
+                $tweak = [pscustomobject]@{
+                    id = $id
+                    nombre = $id
+                    tipo = 'accion'
+                    accion = $accion
+                }
+                $result = Invoke-TweakApply -Tweak $tweak
+                $result.Estado | Should -Be 'omitido'
+            }
+            @((Read-History) | Where-Object { $_.TweakId -in @('ultimate-performance-plan', 'disable-core-parking') }).Count |
+                Should -Be 0
+        }
+        finally {
+            $script:EsPortatil = $previousLaptopState
+        }
+    }
+
+    It 'reconoce Intel Arc como compatible con la recomendación de HAGS' {
+        $diagnostico = [pscustomobject]@{
+            ModoJuego = 'Activado'
+            CapturaJuego = 'Grabación en segundo plano desactivada'
+            GPU = @([pscustomobject]@{ Nombre = 'Intel(R) Arc(TM) A770 Graphics' })
+            HAGS = 'Desactivada'
+            TipoEquipo = 'Escritorio'
+            EsPortatil = $false
+            PlanEnergia = 'Balanced'
+        }
+
+        $recomendaciones = @(Get-GamingRecommendations -Diagnostico $diagnostico)
+        @($recomendaciones | Where-Object { $_.Titulo -match 'HAGS' -and $_.Nivel -eq 'MEDIO' }).Count |
+            Should -Be 1
+    }
+
+    It 'los perfiles de oficina y notebook incluyen la base Recomendado sin añadir energía avanzada' {
+        $base = @(Read-JsonObject (Join-Path $script:root 'profiles\recomendado.json')).tweaks
+        foreach ($nombre in @('oficina', 'notebook')) {
+            $profile = Read-JsonObject (Join-Path $script:root "profiles\$nombre.json")
+            foreach ($id in $base) {
+                $profile.tweaks | Should -Contain $id
+            }
+            $profile.tweaks | Should -Not -Contain 'ultimate-performance-plan'
+            $profile.tweaks | Should -Not -Contain 'disable-core-parking'
+        }
+        $oficina = Read-JsonObject (Join-Path $script:root 'profiles\oficina.json')
+        $oficina.tweaks | Should -Contain 'disable-activity-history'
+        $oficina.tweaks | Should -Contain 'disable-startup-delay'
+        $notebook = Read-JsonObject (Join-Path $script:root 'profiles\notebook.json')
+        $notebook.tweaks | Should -Contain 'disable-background-apps'
     }
 
     It 'el diagnóstico Gaming informa el equipo sin modificarlo' {
@@ -703,6 +1456,124 @@ Describe 'Seguridad basica del proyecto' {
         $report.HAGS | Should -Be 'Activada'
         $report.PlanEnergia | Should -Match 'Balanced'
         Should -Invoke Set-RegValue -Times 0 -Exactly
+    }
+
+    It 'detecta frecuencia actual y máxima por monitor sin mezclar pantallas' {
+        Mock Get-CimInstance {
+            if ($ClassName -eq 'WmiMonitorCurrentMode') {
+                [pscustomobject]@{ InstanceName = 'DISPLAY-A'; CurrentRefreshRate = 60 }
+            }
+            elseif ($ClassName -eq 'WmiMonitorListedSupportedSourceModes') {
+                [pscustomobject]@{
+                    InstanceName = 'DISPLAY-A'
+                    MonitorSourceModes = @(
+                        [pscustomobject]@{ VerticalRefreshRateNumerator = 60; VerticalRefreshRateDenominator = 1 }
+                        [pscustomobject]@{ VerticalRefreshRateNumerator = 144; VerticalRefreshRateDenominator = 1 }
+                    )
+                }
+            }
+        }
+
+        $display = @(Get-GonixDisplayRefreshInfo)
+        $display.Count | Should -Be 1
+        $display[0].CurrentHz | Should -Be 60
+        $display[0].MaximumHz | Should -Be 144
+    }
+
+    It 'advierte sobre pantalla a 60 Hz, un módulo RAM y fecha vieja de driver sin aplicar cambios' {
+        $diagnostico = [pscustomobject]@{
+            ModoJuego = 'Activado'
+            CapturaJuego = 'Grabación en segundo plano desactivada'
+            GPU = @([pscustomobject]@{
+                Nombre = 'GPU de prueba'
+                Driver = '1.0'
+                DriverDate = (Get-Date).AddYears(-2)
+            })
+            Pantallas = @([pscustomobject]@{ CurrentHz = 60; MaximumHz = 144 })
+            ModulosRAM = 1
+            HAGS = 'Desactivada'
+            TipoEquipo = 'Escritorio'
+            EsPortatil = $false
+            PlanEnergia = 'Balanced'
+        }
+
+        $recommendations = @(Get-GamingRecommendations -Diagnostico $diagnostico)
+        @($recommendations | Where-Object { $_.Titulo -match 'frecuencia' }).Count | Should -Be 1
+        @($recommendations | Where-Object { $_.Titulo -match 'memoria' }).Count | Should -Be 1
+        @($recommendations | Where-Object { $_.Titulo -match 'controlador' }).Count | Should -Be 1
+        $recommendations[-1].Nivel | Should -Be 'INFO'
+    }
+
+    It 'genera un diagnóstico copiable sin incluir números de serie' {
+        $report = Copy-GamingDiagnostic -Diagnostico ([pscustomobject]@{
+            Windows = 'Windows 11'
+            CPU = 'Test CPU'
+            TipoEquipo = 'Escritorio'
+            RAMGB = 16
+            ModulosRAM = 2
+            GPU = @([pscustomobject]@{
+                Nombre = 'Test GPU'
+                Driver = '1.2'
+                DriverDate = [datetime]'2025-01-01'
+                SerialNumber = 'must-not-appear'
+            })
+            Pantallas = @([pscustomobject]@{ CurrentHz = 144 })
+        })
+
+        $report | Should -Match 'Windows 11'
+        $report | Should -Match 'Test GPU'
+        $report | Should -Match '144 Hz'
+        $report | Should -Not -Match 'must-not-appear'
+    }
+
+    It 'detecta placa y discos y los muestra debajo del banner' {
+        Mock Get-CimInstance {
+            switch ($ClassName) {
+                'Win32_BaseBoard' {
+                    [pscustomobject]@{
+                        Manufacturer = 'Gonix Test'
+                        Product = 'Board 1'
+                        Name = 'Board'
+                    }
+                }
+                'Win32_DiskDrive' {
+                    @(
+                        [pscustomobject]@{ Model = 'Test SSD'; Size = 1000GB }
+                        [pscustomobject]@{ Model = 'Test HDD'; Size = 2000GB }
+                    )
+                }
+            }
+        }
+        Mock Clear-Host {}
+        $script:capturedBanner = New-Object System.Collections.ArrayList
+        Mock Write-Host { [void]$script:capturedBanner.Add([string]$Object) }
+        $oldValues = @{
+            InfoSistema = $script:InfoSistema
+            InfoGPU = $script:InfoGPU
+            InfoPlaca = $script:InfoPlaca
+            InfoAlmacenamiento = $script:InfoAlmacenamiento
+        }
+        try {
+            $parts = Get-GonixHardwareParts
+            $script:InfoSistema = 'PC test'
+            $script:InfoGPU = 'GPU test'
+            $script:InfoPlaca = $parts.Placa
+            $script:InfoAlmacenamiento = $parts.Almacenamiento
+
+            Write-Banner
+
+            $parts.Placa | Should -Be 'Gonix Test Board 1'
+            $parts.Almacenamiento | Should -Match 'Test SSD \(1000 GB\)'
+            $parts.Almacenamiento | Should -Match 'Test HDD \(2000 GB\)'
+            ($script:capturedBanner -join "`n") | Should -Match 'Placa: Gonix Test Board 1'
+            ($script:capturedBanner -join "`n") | Should -Match 'Test SSD \(1000 GB\)'
+        }
+        finally {
+            $script:InfoSistema = $oldValues.InfoSistema
+            $script:InfoGPU = $oldValues.InfoGPU
+            $script:InfoPlaca = $oldValues.InfoPlaca
+            $script:InfoAlmacenamiento = $oldValues.InfoAlmacenamiento
+        }
     }
 
     It 'advierte sobre HAGS en una GPU no compatible y recomienda Modo Juego si no está activo' {

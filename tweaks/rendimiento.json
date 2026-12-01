@@ -11,15 +11,16 @@
   },
   {
     "id": "disable-nagle-algorithm",
-    "nombre": "Menor latencia de red (desactivar Nagle)",
-    "descripcion": "Envía los paquetes TCP sin esperar. Ayuda en juegos online que usan TCP; el efecto en juegos modernos (UDP) es pequeño. Se aplica a tus adaptadores físicos activos.",
-    "categoria": "rendimiento", "riesgo": "bajo", "requiere": "reinicio", "tipo": "registro",
+    "nombre": "Menor latencia de red (Nagle, experimental)",
+    "descripcion": "Cambio experimental: envía los paquetes TCP sin esperar. Puede ayudar en juegos que usan TCP, pero la mayoría usa UDP y no mejora. Se aplica a los adaptadores físicos activos.",
+    "categoria": "rendimiento", "riesgo": "medio", "requiere": "reinicio", "tipo": "registro",
+    "experimental": true,
     "cambiosDinamicos": "nagle"
   },
   {
     "id": "gpu-scheduling",
     "nombre": "Programación de GPU acelerada por hardware (HAGS)",
-    "descripcion": "Requiere GPU y driver compatibles (NVIDIA GTX 1000+, AMD RX 5000+). Puede mejorar la fluidez o, en algunos equipos, empeorarla: probalo.",
+    "descripcion": "Requiere GPU y driver compatibles (NVIDIA GTX 1000+, AMD RX 5000+ o Intel Arc). Puede mejorar la fluidez o, en algunos equipos, empeorarla: probalo.",
     "categoria": "rendimiento", "riesgo": "medio", "requiere": "reinicio", "tipo": "registro",
     "cambios": [
       { "ruta": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers", "nombre": "HwSchMode", "valor": 2, "tipoValor": "DWord" }

@@ -1,0 +1,29 @@
+{
+  "nombre": "Gaming avanzado",
+  "descripcion": "Incluye Gaming y agrega ajustes de alto riesgo para energía, Core Parking y pantalla completa. Solo para escritorio; en notebooks se omiten los ajustes de energía. No garantiza más FPS.",
+  "tweaks": [
+    "disable-telemetry",
+    "disable-start-suggestions",
+    "disable-consumer-features",
+    "disable-widgets",
+    "disable-windows-search-bing",
+    "disable-advertising-id",
+    "disable-tailored-experiences",
+    "disable-feedback",
+    "show-file-extensions",
+    "enable-end-task",
+    "enable-game-mode",
+    "disable-gamedvr",
+    "disable-background-apps",
+    "disable-mouse-acceleration",
+    "disable-nagle-algorithm",
+    "disable-network-throttling",
+    "disable-usb-selective-suspend",
+    "gpu-scheduling",
+    "disable-edge-background",
+    "ultimate-performance-plan",
+    "disable-core-parking",
+    "win32-priority-separation",
+    "disable-fso"
+  ]
+}

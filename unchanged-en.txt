@@ -1,0 +1,298 @@
+Optimizador de Windows 11
+   Aviso: Gonix está pensado para Windows 11; algunos tweaks pueden no tener efecto.
+   --- Asistente Gaming: recomendaciones ---
+   ¿Qué querés hacer?
+   OPTIMIZAR
+   APLICACIONES
+   MANTENIMIENTO
+   ¡Chau, Gon!
+   --- Idioma de Gonix ---
+ [actual]
+   --- Apoyar Gonix ---
+   --- Aplicaciones ---
+   --- Programas al iniciar ---
+   --- Perfiles ---
+   --- Tweaks individuales ---
+   --- Historial y deshacer ---
+¿{0} '{1}'?
+[??]
+[ON] aplicado   [  ] pendiente   [??] no se puede detectar
+¿Deshacer el lote del {0}?
+   --- Limpieza de archivos temporales ---
+   - Papelera de reciclaje
+Subsistema de Windows para Linux (WSL)
+Habilita el componente WSL; no instala una distribución. WSL 2 también requiere Plataforma de máquina virtual.
+Plataforma de máquina virtual
+Componente usado por WSL 2 y algunas herramientas de virtualización. La virtualización debe estar habilitada en UEFI/BIOS.
+Hyper-V
+Hipervisor de Microsoft. Cambiarlo puede afectar máquinas virtuales, WSL 2, Docker u otros hipervisores.
+Windows Sandbox
+Entorno temporal aislado; requiere edición compatible y virtualización de hardware.
+.NET Framework 3.5
+Compatibilidad para aplicaciones antiguas. Si faltan archivos, Windows puede descargarlos desde Windows Update.
+   --- Funciones opcionales de Windows ---
+   --- Limpieza y reparación ---
+   --- Windows Update ---
+   Estado: activo
+   --- Desinstalar apps preinstaladas ---
+   --- Recuperar WinGet ---
+   --- Aplicaciones y actualizaciones (WinGet) ---
+¿Limpiar ahora?
+¿Continuar?
+¿Eliminar estas apps?
+¿Buscar e instalar las actualizaciones disponibles para todas las aplicaciones?
+¿Abrir la página de App Installer en Microsoft Store?
+ms-windows-store://pdp/?productid=9NBLGGH4NNS1
+No detectada
+No disponible
+(?i)\b(GTX\s*(10\d{2}|16\d{2})|RTX\s*\d{4}|RX\s*(5\d{3}|6\d{3}|7\d{3}|9\d{3}))\b
+(?i)(ultimate performance|máximo rendimiento|maximo rendimiento)
+Este equipo no permite el plan Máximo rendimiento (¿Modern Standby?).
+¿Aplicar {0}, desactivar {1} y restablecer {2} al valor predeterminado?
+¿Aplicar {0} y desactivar {1} tweak(s)?
+¿Aplicar {0} cambio(s)?
+¿Crear antes un punto de restauración? (recomendado)
+¿Continuar igual sin punto de restauración?
+   --- Punto de restauración ---
+¿Activarla en {0} y reintentar?
+PC: {0} | GPU: {1}
+Estado actual: {0}. No lo cambies solo por buscar m?s FPS.
+WinGet termin? con el c?digo {0}. Algunas aplicaciones podr?an no haberse actualizado.
+Google Chrome
+Mozilla Firefox
+Brave
+Opera
+Opera GX
+Vivaldi
+Steam
+Epic Games Launcher
+GOG Galaxy
+Ubisoft Connect
+EA App
+Battle.net
+Playnite (launcher universal)
+Comunicación
+Discord
+WhatsApp
+Telegram
+Zoom
+Slack
+Microsoft Teams
+Visual Studio Code
+Git
+GitHub Desktop
+Python 3.13
+Node.js (LTS)
+Windows Terminal
+Docker Desktop
+Postman
+Visual Studio 2022 Community
+JetBrains Toolbox
+Multimedia y diseño
+VLC
+Spotify
+OBS Studio
+Audacity
+HandBrake
+ShareX (capturas)
+GIMP
+Inkscape
+Kdenlive
+DaVinci Resolve
+7-Zip
+WinRAR
+Notepad++
+PowerToys
+Everything (búsqueda instantánea)
+WinDirStat (uso del disco)
+CPU-Z
+GPU-Z
+CrystalDiskInfo
+Rufus (USB booteables)
+qBittorrent
+Bitwarden (contraseñas)
+LibreOffice
+Adobe Acrobat Reader
+Notion
+Obsidian
+Skype
+Noticias (Bing News)
+El Tiempo (Bing Weather)
+Solitario (Solitaire)
+Microsoft 365 (Office Hub)
+Groove Música / Reproductor
+Películas y TV
+Mapas
+Obtener ayuda
+Consejos (Tips)
+Centro de opiniones
+Contactos (People)
+Clipchamp (editor de video)
+Microsoft Teams (personal)
+Portal de realidad mixta
+Xbox (app clásica)
+Algunos juegos de Game Pass o de la Tienda piden iniciar sesión con Xbox.
+Xbox Game Bar
+Se pierden la grabación y los atajos de la Game Bar.
+   HAGS: {0}
+   Plan de energía: {0}
+   [{0}] {1}
+Por qué: {0}
+{0} se abrió en el navegador.
+No se pudo abrir {0}: {1}
+Podés abrir este enlace manualmente: {0}
+No se pudo leer el inicio de Windows: {0}
+   {0,2}. [{1}] {2}  -  {3}
+Ubicación o comando: {0}
+'{0}' {1}.
+No se pudo cambiar '{0}': {1}
+Perfil: {0}
+Privacidad ({0} tweaks)
+Sistema ({0} tweaks)
+Rendimiento y red ({0} tweaks)
+ZONA DE PELIGRO ({0} tweaks avanzados)
+   --- {0} ---
+   {0,2}. {1} {2}{3}
+   [{0}] {1}  -  {2} cambio(s)
+   - {0,-26} {1,8:N1} MB
+{0} renombrada.
+No se pudo renombrar {0}: {1}
+Se omitió '{0}': {1}
+Se solicitó {0} '{1}'.
+La reversión de '{0}' requiere reiniciar Windows.
+No se pudieron consultar las funciones opcionales: {0}
+   {0,2}. [{1}] {2}
+   Estado: PAUSADO hasta el {0:dd/MM/yyyy HH:mm}
+   [{0,2}] {1}
+   [{0,2}] {1}  (no instalada)
+{0} eliminada.
+{0} no estaba instalada.
+{0}: {1}
+   -> {0}...
+{0} instalada.
+{0} ya estaba instalada (o está al día).
+{0}: winget terminó con el código {1}.
+No se pudieron consultar las aplicaciones instaladas (código {0}).
+No se pudieron buscar actualizaciones (código {0}).
+WinGet terminó con el código {0}. Algunas aplicaciones podrían no haberse actualizado.
+No se pudieron actualizar las fuentes de WinGet (código {0}).
+No se pudo abrir Microsoft Store: {0}
+{0} (compilación {1}) | CPU: {2} | RAM: {3} GB
+Windows: {0}
+CPU: {0}
+Equipo y memoria: {0}
+GPU: {0}
+ ({0} núcleos / {1} hilos)
+{0} (compilación {1})
+Plan de energía: powercfg devolvió el código {0}.
+Plan de energía: {0}
+No garantiza más FPS. En este equipo el estado figura como: {0}
+Estado actual: {0}. No lo cambies solo por buscar más FPS.
+   Requiere reiniciar.
+   Requiere cerrar sesión y volver a entrar.
+   Ejecuta una acción interna de Gonix (se guarda lo necesario para deshacerla).
+   Estado desconocido para '{0}'. [A] aplicar / [R] restablecer valor predeterminado / Enter cancelar
+{0} desactivado; se restauró su estado anterior.
+No se creó: {0}
+Falló: {0}
+--- Punto de restauración ---
+El historial estaba dañado: se guardó una copia aparte y se empezó uno nuevo.
+Creando punto de restauración (puede tardar unos segundos)...
+(Windows permite un punto de restauración cada 24 horas.)
+Punto de restauración creado.
+No se pudo crear. Puede que la Protección del sistema esté desactivada.
+({0} núcleos / {1} hilos)
+Incluye ajustes de RIESGO ALTO que pueden causar inestabilidad, calor o consumo excesivo. Para continuar, escribí {0}.
+Escribí {0} para continuar (Enter para cancelar)
+Requiere cerrar sesión y volver a entrar.
+Ejecuta una acción interna de Gonix (se guarda lo necesario para deshacerla).
+Se activó Equilibrado; sin historial no se puede identificar ni borrar con seguridad el plan duplicado.
+Operación cancelada.
+Sin historial, se usarán los valores predeterminados documentados de Windows; no se recuperarán personalizaciones anteriores.
+Reiniciá la PC para que todo tome efecto.
+Cerrá sesión y volvé a entrar para ver todos los cambios.
+Podés revertirlo desde "Historial y deshacer".
+- {0,-26} {1,8:N1} MB
+--- Limpieza y reparación ---
+--- Windows Update ---
+Calculando tamaño...
+Limpiando caché DNS y renovando IP...
+Listo. Si seguís sin conexión, probá el reinicio completo de red.
+Esto reinicia Winsock y la pila TCP/IP. BORRA las IP estáticas configuradas
+y puede requerir reconfigurar VPNs. Hace falta reiniciar después.
+Red reiniciada. Reiniciá la PC.
+Windows indicó que hace falta reiniciar para completar el cambio.
+No son ajustes de rendimiento. Cambiarlas puede afectar WSL, máquinas virtuales y apps que dependan de ellas.
+No se encontró ninguna función compatible para mostrar.
+Elegí una función para cambiar
+Opción inválida.
+Elegí una opción
+No la dejes pasar de largo: las de seguridad se instalan recién al reanudar.
+Actualizaciones pausadas 7 días.
+Actualizaciones pausadas 14 días.
+Actualizaciones pausadas 35 días.
+Escribí números (ej: 1,3,5-7) o T para todas las instaladas. Enter o 0 para volver.
+Tu elección
+Escribí números (ej: 1,3,5-7) o T para todas. Enter o 0 para volver.
+Qué instalar
+Selección inválida.
+Búsqueda de actualizaciones finalizada.
+Actualización cancelada.
+Proceso de actualización finalizado.
+WinGet forma parte de Instalador de aplicación (App Installer) de Microsoft.
+En Microsoft Store, abrí Biblioteca > Obtener actualizaciones y actualizá App Installer.
+Si WinGet abre pero no encuentra paquetes, elegí primero "Actualizar fuentes".
+Se abrió la página de App Installer.
+Abrí Microsoft Store manualmente y buscá "Instalador de aplicación".
+No se encontró WinGet. Usá la opción de recuperación para actualizar App Installer.
+Instalá o actualizá App Installer para usar WinGet.
+Pausar 7 días
+Pausar 14 días
+Pausar 35 días (máximo de Windows)
+HAGS: {0}
+Aviso: Gonix está pensado para Windows 11; algunos tweaks pueden no tener efecto.
+¿Qué querés hacer?
+¡Chau, Gon!
+Solo lectura: no cambia la configuración ni mide FPS.
+Para probar una sola opción, usá Tweaks individuales; el perfil Gaming aplica el conjunto completo.
+Para medir el efecto, usá el benchmark del juego con la misma escena antes y después de un solo cambio.
+Elegí el idioma de la aplicación. La preferencia se guarda en este equipo.
+Elegí un idioma
+Elegí dónde apoyar
+Solo administra el inicio de sesión de tu usuario actual.
+Desactivar una entrada puede impedir que una app se abra o sincronice automáticamente.
+Elegí un número para activar o desactivar. "d 2" muestra la ubicación del elemento.
+Podés elegir varios (ej: 1,3). Enter o 0 para volver.
+Número inválido.
+No entendí esa selección.
+Elegí un perfil
+Elegí una categoría
+Escribí números para activar o desactivar (ej: 1,3,5-7)  |  "d 3" = ver detalle del 3
+Todavía no hay cambios registrados.
+Elegí el número a deshacer: se revierten todos los cambios de ese lote.
+Algunos cambios se ven recién al reiniciar o cerrar sesión.
+Aplicar un perfil (Gaming, Recomendado y más)
+Crear un punto de restauración
+Ko-fi
+Ceneka
+Falta tweaks\{0}.json
+Error al leer tweaks\{0}.json: {1}
+Id de tweak duplicado: {0}
+No se pudo leer el perfil {0}: {1}
+(riesgo {0})
+Riesgo: {0}
+Tweak sin 'id' en tweaks\{0}.json
+El tweak '{0}' usa una acción inexistente: {1}
+El perfil '{0}' menciona un tweak inexistente: {1}
+Se omitió '{0}': su valor de inicio no es texto.
+No se pudo leer la preferencia de idioma: {0}. Se usará el idioma de Windows.
+Idioma guardado no compatible: '{0}'. Se usará el idioma de Windows.
+ComunicaciÃ³n
+Multimedia y diseÃ±o
+Everything (bÃºsqueda instantÃ¡nea)
+Bitwarden (contraseÃ±as)
+Groove MÃºsica / Reproductor
+PelÃ­culas y TV
+Xbox (app clÃ¡sica)
+Algunos juegos de Game Pass o de la Tienda piden iniciar sesiÃ³n con Xbox.
+Se pierden la grabaciÃ³n y los atajos de la Game Bar.

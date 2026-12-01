@@ -12,14 +12,26 @@ function Write-Banner {
     Write-Host '  ╚██████╔╝╚██████╔╝██║ ╚████║██║██╔╝ ██╗' -ForegroundColor Cyan
     Write-Host '   ╚═════╝  ╚═════╝ ╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝' -ForegroundColor Cyan
     Write-Host ''
-    Write-Host ('        [ Optimizador de Windows 11 ]  v{0}' -f (Get-GonixVersion)) -ForegroundColor DarkGray
+    Write-Host ('        [ {0} ]  v{1}' -f (T 'Optimizador de Windows 11'), (Get-GonixVersion)) -ForegroundColor DarkGray
+    if ($script:InfoSistema) {
+        $resumenPC = TF 'PC: {0} | GPU: {1}' @($script:InfoSistema, $script:InfoGPU)
+        foreach ($linea in (Format-WrappedLines -Texto $resumenPC -Sangria 3)) {
+            Write-Host $linea -ForegroundColor DarkGray
+        }
+    }
+    if ($script:InfoPlaca -or $script:InfoAlmacenamiento) {
+        $componentes = TF 'Placa: {0} | Almacenamiento: {1}' @($script:InfoPlaca, $script:InfoAlmacenamiento)
+        foreach ($linea in (Format-WrappedLines -Texto $componentes -Sangria 3)) {
+            Write-Host $linea -ForegroundColor DarkGray
+        }
+    }
     Write-Host '   ════════════════════════════════════════════════════' -ForegroundColor DarkCyan
     Write-Host ''
 }
 
 function Show-SystemInfo {
     if ($script:BuildWindows -gt 0 -and $script:BuildWindows -lt 22000) {
-        Write-Host '   Aviso: Gonix está pensado para Windows 11; algunos tweaks pueden no tener efecto.' -ForegroundColor Yellow
+        Write-Host (T '   Aviso: Gonix está pensado para Windows 11; algunos tweaks pueden no tener efecto.') -ForegroundColor Yellow
     }
 }
 
@@ -27,16 +39,28 @@ function Show-GamingAdvisor {
     $diagnostico = Get-GamingDiagnostic
 
     Write-Banner
-    Write-Host '   --- Asistente Gaming: recomendaciones ---' -ForegroundColor Magenta
-    Write-Info 'Solo lectura: no cambia la configuración ni mide FPS.'
+    Write-Host (T '   --- Asistente Gaming: recomendaciones ---') -ForegroundColor Magenta
+    Write-Info 'El diagnóstico es de solo lectura; solo se guarda un ajuste si elegís GPU por juego.'
     Write-Host ''
     $gpuNames = @($diagnostico.GPU | ForEach-Object { $_.Nombre } | Where-Object { $_ })
     $gpuResumen = if ($gpuNames.Count -gt 0) { $gpuNames -join ', ' } else { 'No detectada' }
-    Write-Host "   Equipo: $($diagnostico.TipoEquipo) | GPU: $gpuResumen" -ForegroundColor White
-    Write-Host "   Modo Juego: $($diagnostico.ModoJuego)" -ForegroundColor White
-    Write-Host "   Captura GameDVR: $($diagnostico.CapturaJuego)" -ForegroundColor White
-    Write-Host "   HAGS: $($diagnostico.HAGS)" -ForegroundColor White
-    Write-Host "   Plan de energía: $($diagnostico.PlanEnergia)" -ForegroundColor White
+    Write-Host (TF '   Equipo: {0} | GPU: {1}' @((T $diagnostico.TipoEquipo), $gpuResumen)) -ForegroundColor White
+    Write-Host (TF '   Modo Juego: {0}' @((T $diagnostico.ModoJuego))) -ForegroundColor White
+    Write-Host (TF '   Captura GameDVR: {0}' @((T $diagnostico.CapturaJuego))) -ForegroundColor White
+    Write-Host (TF '   HAGS: {0}' @((T $diagnostico.HAGS))) -ForegroundColor White
+    Write-Host (TF '   Plan de energía: {0}' @((T $diagnostico.PlanEnergia))) -ForegroundColor White
+    if ($null -ne $diagnostico.ModulosRAM) {
+        Write-Host (TF '   Módulos de RAM detectados: {0}' @($diagnostico.ModulosRAM)) -ForegroundColor White
+    }
+    foreach ($speed in @($diagnostico.VelocidadesRAM)) {
+        Write-Host (TF '   Velocidad de RAM informada: {0} MHz' @($speed)) -ForegroundColor White
+    }
+    foreach ($display in @($diagnostico.Pantallas)) {
+        if ($display.CurrentHz -gt 0) {
+            $maximo = if ($null -ne $display.MaximumHz) { TF ' (máximo informado: {0} Hz)' @($display.MaximumHz) } else { '' }
+            Write-Host (TF '   Pantalla: {0} Hz{1}' @($display.CurrentHz, $maximo)) -ForegroundColor White
+        }
+    }
 
     Write-Host ''
     $recomendaciones = @(Get-GamingRecommendations -Diagnostico $diagnostico)
@@ -48,22 +72,66 @@ function Show-GamingAdvisor {
             'PRECAUCIÓN' { 'Yellow' }
             default { 'Cyan' }
         }
-        Write-Host ('   [{0}] {1}' -f $recomendacion.Nivel, $recomendacion.Titulo) -ForegroundColor $color
-        Write-Info "Por qué: $($recomendacion.Motivo)"
+        Write-Host (TF '   [{0}] {1}' @((T $recomendacion.Nivel), (T $recomendacion.Titulo))) -ForegroundColor $color
+        Write-Info (TF 'Por qué: {0}' @((T $recomendacion.Motivo)))
         if ($recomendacion.Nivel -in @('MEDIO', 'ALTO', 'PRECAUCIÓN')) {
-            Write-Warn "Ojo: $($recomendacion.Advertencia)"
+            Write-Warn (TF 'Ojo: {0}' @((T $recomendacion.Advertencia)))
         } else {
-            Write-Info "Nota: $($recomendacion.Advertencia)"
+            Write-Info (TF 'Nota: {0}' @((T $recomendacion.Advertencia)))
         }
         Write-Host ''
     }
 
     foreach ($errorDiagnostico in $diagnostico.Errores) {
-        Write-Warn "No se pudo leer un dato: $errorDiagnostico"
+        Write-Warn (TF 'No se pudo leer un dato: {0}' @($errorDiagnostico))
     }
 
     Write-Info 'Para probar una sola opción, usá Tweaks individuales; el perfil Gaming aplica el conjunto completo.'
     Write-Info 'Para medir el efecto, usá el benchmark del juego con la misma escena antes y después de un solo cambio.'
+    $gpuDoble = $diagnostico.EsPortatil -and @($diagnostico.GPU).Count -gt 1
+    if ($gpuDoble) {
+        Write-Info 'En esta notebook podés guardar una preferencia de alto rendimiento para el .exe de cada juego.'
+    }
+    Write-Host ''
+    $prompt = if ($gpuDoble) {
+        T '   C copiar diagnóstico | G preferencia GPU por juego | Enter volver'
+    } else {
+        T '   Presioná C para copiar el diagnóstico; Enter para volver'
+    }
+    $op = (Read-GonixInput $prompt).Trim()
+    if ($op -match '^[cC]$') {
+        try {
+            Set-Clipboard -Value (Copy-GamingDiagnostic -Diagnostico $diagnostico) -ErrorAction Stop
+            Write-Ok 'Diagnóstico copiado al portapapeles.'
+        }
+        catch {
+            Write-Fail (TF 'No se pudo copiar el diagnóstico: {0}' @($_.Exception.Message))
+            Write-Log "DIAGNOSTICO CLIPBOARD: $($_.Exception.Message)"
+        }
+        Wait-Enter
+    }
+    elseif ($gpuDoble -and $op -match '^[gG]$') {
+        Set-GonixGameGpuPreference
+    }
+}
+
+function Set-GonixGameGpuPreference {
+    Write-Info 'Ingresá la ruta completa del .exe del juego. Windows guardará la preferencia de alto rendimiento para este usuario.'
+    Write-Warn 'La preferencia no instala drivers ni garantiza qué adaptador elegirá cada fabricante.'
+    $exePath = (Read-GonixInput '   Ruta del ejecutable (Enter cancela)').Trim().Trim('"')
+    if (-not $exePath) { return }
+    if (-not (Confirm-Gonix (TF "¿Configurar GPU de alto rendimiento para '{0}'?" @([IO.Path]::GetFileName($exePath))))) {
+        return
+    }
+    try {
+        $result = Set-GonixPerGameGpuPreference -ExePath $exePath
+        if ($result.YaAplicada) { Write-Info 'La preferencia de alto rendimiento ya estaba configurada.' }
+        else { Write-Ok 'Preferencia guardada; podés revertirla desde Historial y deshacer.' }
+    }
+    catch {
+        Write-Fail (TF 'No se pudo configurar la preferencia de GPU: {0}' @($_.Exception.Message))
+        Write-Log "GPU-PREFERENCE: $($_.Exception.Message)"
+    }
     Wait-Enter
 }
 
@@ -74,26 +142,28 @@ function Show-MainMenu {
     while ($true) {
         Write-Banner
         Show-SystemInfo
-        Write-Host '   ¿Qué querés hacer?' -ForegroundColor White
+        Write-Host (T '   ¿Qué querés hacer?') -ForegroundColor White
         Write-Host ''
-        Write-Host '   OPTIMIZAR' -ForegroundColor DarkCyan
+        Write-Host (T '   OPTIMIZAR') -ForegroundColor DarkCyan
         Write-MenuItem '1' 'Aplicar un perfil (Gaming, Recomendado y más)'
         Write-MenuItem '2' 'Elegir ajustes manualmente'
         Write-MenuItem '3' 'Ver recomendaciones para juegos'
         Write-Host ''
-        Write-Host '   APLICACIONES' -ForegroundColor DarkCyan
+        Write-Host (T '   APLICACIONES') -ForegroundColor DarkCyan
         Write-MenuItem '4' 'Administrar aplicaciones'
         Write-Host ''
-        Write-Host '   MANTENIMIENTO' -ForegroundColor DarkCyan
+        Write-Host (T '   MANTENIMIENTO') -ForegroundColor DarkCyan
         Write-MenuItem '5' 'Ver historial y deshacer cambios'
         Write-MenuItem '6' 'Configurar actualizaciones de Windows'
         Write-MenuItem '7' 'Limpiar y reparar Windows'
         Write-MenuItem '8' 'Crear un punto de restauración'
+        Write-MenuItem '9' 'Detectar ajustes revertidos'
         Write-Host ''
         Write-MenuItem 'K' 'Apoyar Gonix (voluntario)' 'DarkGray'
+        Write-MenuItem 'L' 'Cambiar idioma' 'DarkGray'
         Write-MenuItem '0' 'Salir' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí una opción'
+        $op = Read-GonixInput '   Elegí una opción'
         switch ($op) {
             '1' { Show-ProfilesMenu }
             '2' { Show-TweaksMenu }
@@ -103,24 +173,97 @@ function Show-MainMenu {
             '6' { Show-UpdateMenu }
             '7' { Show-MaintenanceMenu }
             '8' { Show-RestorePointMenu }
+            '9' { Show-RevertedTweaksMenu }
             'k' { Show-GonixSupport }
-            '0' { Write-Host '   ¡Chau, Gon!' -ForegroundColor Cyan; return }
+            'l' { Show-LanguageMenu }
+            '0' { Write-Host (T '   ¡Chau, Gon!') -ForegroundColor Cyan; return }
             default { Write-Warn 'Opción inválida.'; Start-Sleep 1 }
         }
+    }
+}
+
+function Show-RevertedTweaksMenu {
+    Write-Banner
+    Write-Host (T '   --- Ajustes revertidos por Windows ---') -ForegroundColor Magenta
+    Write-Info 'Gonix compara solo ajustes aplicados y guardados en el historial; no reaplica nada sin tu confirmación.'
+    $reverted = @(Get-GonixRevertedTweaks)
+    if ($reverted.Count -eq 0) {
+        Write-Ok 'No se detectaron ajustes guardados por Gonix que hayan cambiado.'
+        Write-Host ''; Wait-Enter
+        return
+    }
+
+    Write-Host ''
+    for ($i = 0; $i -lt $reverted.Count; $i++) {
+        Write-Host (TF '   {0,2}. {1} (último cambio: {2})' @(($i + 1), (T $reverted[$i].Nombre), $reverted[$i].Fecha)) -ForegroundColor Yellow
+    }
+    Write-Host ''
+    Write-Info 'Elegí los números de los ajustes que querés volver a aplicar (ej: 1,3). Enter cancela.'
+    $op = (Read-GonixInput '   Tu elección').Trim()
+    if ($op) {
+        $indices = @(ConvertTo-Indices -Texto $op -Max $reverted.Count)
+        if ($indices.Count -eq 0) {
+            Write-Warn 'No entendí esa selección.'
+        }
+        else {
+            $ids = @($indices | ForEach-Object { $reverted[$_].Id })
+            Invoke-TweakSet -Ids $ids -Titulo (T 'Reaplicar ajustes revertidos') `
+                -Descripcion (T 'Windows cambió valores que Gonix había aplicado; se volverán a aplicar solo los seleccionados.')
+        }
+    }
+    else { Write-Info 'Operación cancelada.' }
+    Write-Host ''; Wait-Enter
+}
+
+function Show-LanguageMenu {
+    while ($true) {
+        Write-Banner
+        Write-Host (T '   --- Idioma de Gonix ---') -ForegroundColor Magenta
+        Write-Info 'Elegí el idioma de la aplicación. La preferencia se guarda en este equipo.'
+        Write-Host ''
+        $languages = @(Get-GonixLanguages)
+        for ($i = 0; $i -lt $languages.Count; $i++) {
+            $marker = if ($languages[$i].Code -eq $script:GonixLanguageCode) { T ' [actual]' } else { '' }
+            Write-MenuItem ($i + 1) ($languages[$i].NativeName + $marker)
+        }
+        Write-MenuItem '0' 'Volver' 'DarkGray'
+        Write-Host ''
+        $op = Read-GonixInput '   Elegí un idioma'
+        if ([string]::IsNullOrWhiteSpace($op) -or $op -eq '0') { return }
+        $n = 0
+        if (-not [int]::TryParse($op, [ref]$n) -or $n -lt 1 -or $n -gt $languages.Count) {
+            Write-Warn 'Opción inválida.'
+            Start-Sleep 1
+            continue
+        }
+
+        try {
+            Set-GonixLanguage -LanguageCode $languages[$n - 1].Code
+            Apply-GonixCatalogLocalization
+            Write-Ok (TF 'Idioma cambiado a {0}.' @($languages[$n - 1].NativeName))
+            Write-Log "IDIOMA: $($languages[$n - 1].Code)"
+        }
+        catch {
+            Write-Fail (TF 'No se pudo cambiar el idioma: {0}' @($_.Exception.Message))
+            Write-Log "IDIOMA: $($_.Exception.Message)"
+        }
+        Write-Host ''
+        Wait-Enter
+        return
     }
 }
 
 function Show-GonixSupport {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Apoyar Gonix ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Apoyar Gonix ---') -ForegroundColor Magenta
         Write-Info 'El apoyo es voluntario; Gonix sigue siendo gratis y no mide el uso.'
         Write-Host ''
         Write-MenuItem '1' 'Ko-fi'
         Write-MenuItem '2' 'Ceneka'
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí dónde apoyar'
+        $op = Read-GonixInput '   Elegí dónde apoyar'
         switch ($op) {
             '1' { Open-GonixSupportLink -Plataforma 'Ko-fi' -Url 'https://ko-fi.com/gonix' }
             '2' { Open-GonixSupportLink -Plataforma 'Ceneka' -Url 'https://ceneka.net/gonnsttar' }
@@ -135,11 +278,11 @@ function Open-GonixSupportLink {
 
     try {
         Start-Process -FilePath $Url -ErrorAction Stop
-        Write-Info "$Plataforma se abrió en el navegador."
+        Write-Info (TF '{0} se abrió en el navegador.' @($Plataforma))
     }
     catch {
-        Write-Fail "No se pudo abrir ${Plataforma}: $($_.Exception.Message)"
-        Write-Info "Podés abrir este enlace manualmente: $Url"
+        Write-Fail (TF 'No se pudo abrir {0}: {1}' @($Plataforma, $_.Exception.Message))
+        Write-Info (TF 'Podés abrir este enlace manualmente: {0}' @($Url))
         Write-Log "APOYO ${Plataforma}: $($_.Exception.Message)"
     }
     Write-Host ''
@@ -149,13 +292,13 @@ function Open-GonixSupportLink {
 function Show-ApplicationsMenu {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Aplicaciones ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Aplicaciones ---') -ForegroundColor Magenta
         Write-Host ''
         Write-MenuItem '1' 'Programas y actualizaciones'
         Write-MenuItem '2' 'Administrar programas al iniciar'
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí una opción'
+        $op = Read-GonixInput '   Elegí una opción'
         switch ($op) {
             '1' { Show-AppInstaller }
             '2' { Show-StartupMenu }
@@ -168,16 +311,15 @@ function Show-ApplicationsMenu {
 function Show-StartupMenu {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Programas al iniciar ---' -ForegroundColor Magenta
-        Write-Info 'Solo administra el inicio de sesión de tu usuario actual.'
-        Write-Info 'Incluye entradas del Registro y de la carpeta Inicio; no desinstala programas.'
-        Write-Info 'No incluye servicios, tareas programadas ni ajustes hechos desde el Administrador de tareas.'
+        Write-Host (T '   --- Programas al iniciar ---') -ForegroundColor Magenta
+        Write-Info 'Incluye Run del usuario/equipo, la carpeta Inicio del usuario y tareas de inicio de sesión o arranque ajenas a Windows.'
+        Write-Info 'No desinstala programas ni modifica servicios; las tareas Microsoft\Windows se excluyen.'
         Write-Warn 'Desactivar una entrada puede impedir que una app se abra o sincronice automáticamente.'
         Write-Host ''
 
-        try { $items = @(Get-StartupItems) }
+        try { $items = @(Get-StartupItems -IncludeScheduledTasks $true) }
         catch {
-            Write-Fail "No se pudo leer el inicio de Windows: $($_.Exception.Message)"
+            Write-Fail (TF 'No se pudo leer el inicio de Windows: {0}' @($_.Exception.Message))
             Write-Host ''; Wait-Enter
             continue
         }
@@ -192,14 +334,14 @@ function Show-StartupMenu {
             $nombre = [regex]::Replace([string]$item.Nombre, '[\x00-\x1F\x7F]', ' ')
             $estado = if ($item.Estado -eq 'Activado') { 'ON' } else { 'OFF' }
             $color = if ($item.Estado -eq 'Activado') { 'Green' } else { 'DarkGray' }
-            Write-Host ('   {0,2}. [{1}] {2}  -  {3}' -f ($i + 1), $estado, $nombre, $item.Fuente) -ForegroundColor $color
+            Write-Host (TF '   {0,2}. [{1}] {2}  -  {3}' @(($i + 1), $estado, (T $nombre), (T $item.Fuente))) -ForegroundColor $color
         }
 
         Write-Host ''
         Write-Info 'Elegí un número para activar o desactivar. "d 2" muestra la ubicación del elemento.'
         Write-Info 'Podés elegir varios (ej: 1,3). Enter o 0 para volver.'
         Write-Host ''
-        $op = (Read-Host '   Tu elección').Trim()
+        $op = (Read-GonixInput '   Tu elección').Trim()
         if ($op -eq '' -or $op -eq '0') { return }
 
         if ($op -match '^[dD]\s*(\d{1,3})$') {
@@ -210,9 +352,9 @@ function Show-StartupMenu {
             else {
                 $item = $items[$n - 1]
                 Write-Host ''
-                Write-Host "   $($item.Nombre)" -ForegroundColor Cyan
+                Write-Host ("   " + (T $item.Nombre)) -ForegroundColor Cyan
                 $ubicacion = [regex]::Replace([string]$item.Comando, '[\x00-\x1F\x7F]', ' ')
-                Write-Info "Ubicación o comando: $ubicacion"
+                Write-Info (TF 'Ubicación o comando: {0}' @($ubicacion))
             }
             Write-Host ''; Wait-Enter
             continue
@@ -228,14 +370,14 @@ function Show-StartupMenu {
             $item = $items[$indice]
             $accion = if ($item.Estado -eq 'Activado') { 'desactivar' } else { 'volver a activar' }
             $nombreSeguro = [regex]::Replace([string]$item.Nombre, '[\x00-\x1F\x7F]', ' ')
-            if (-not (Confirm-Gonix "¿$accion '$nombreSeguro'?")) { continue }
+            if (-not (Confirm-Gonix (TF "¿{0} '{1}'?" @($accion, $nombreSeguro)))) { continue }
             try {
                 Toggle-StartupItem -Item $item
                 $estadoFinal = if ($item.Estado -eq 'Activado') { 'desactivado' } else { 'activado' }
-                Write-Ok "'$nombreSeguro' $estadoFinal."
+                Write-Ok (TF "'{0}' {1}." @($nombreSeguro, $estadoFinal))
             }
             catch {
-                Write-Fail "No se pudo cambiar '$nombreSeguro': $($_.Exception.Message)"
+                Write-Fail (TF "No se pudo cambiar '{0}': {1}" @($nombreSeguro, $_.Exception.Message))
                 Write-Log "INICIO $($item.Id): $($_.Exception.Message)"
             }
         }
@@ -280,11 +422,11 @@ function Format-WrappedLines {
 function Show-ProfilesMenu {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Perfiles ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Perfiles ---') -ForegroundColor Magenta
         Write-Host ''
         for ($i = 0; $i -lt $script:Perfiles.Count; $i++) {
             $p = $script:Perfiles[$i]
-            Write-MenuItem ($i + 1) $p.nombre
+            Write-MenuItem ($i + 1) (TF '{0} ({1} ajustes)' @($p.nombre, @($p.tweaks).Count))
             foreach ($l in (Format-WrappedLines -Texto $p.descripcion -Sangria 7)) {
                 Write-Host $l -ForegroundColor DarkGray
             }
@@ -292,14 +434,14 @@ function Show-ProfilesMenu {
         }
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí un perfil'
+        $op = Read-GonixInput '   Elegí un perfil'
         if ([string]::IsNullOrWhiteSpace($op) -or $op -eq '0') { return }
         $n = 0
         if (-not [int]::TryParse($op, [ref]$n) -or $n -lt 1 -or $n -gt $script:Perfiles.Count) {
             Write-Warn 'Opción inválida.'; Start-Sleep 1; continue
         }
         $p = $script:Perfiles[$n - 1]
-        Invoke-TweakSet -Ids @($p.tweaks) -Titulo "Perfil: $($p.nombre)" -Descripcion $p.descripcion
+        Invoke-TweakSet -Ids @($p.tweaks) -Titulo (TF 'Perfil: {0}' @($p.nombre)) -Descripcion $p.descripcion
         Write-Host ''
         Wait-Enter
     }
@@ -311,16 +453,16 @@ function Show-ProfilesMenu {
 function Show-TweaksMenu {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Tweaks individuales ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Tweaks individuales ---') -ForegroundColor Magenta
         Write-Host ''
-        Write-MenuItem '1' ('Privacidad            ({0} tweaks)' -f @(Get-TweaksByCategory 'privacidad').Count)
-        Write-MenuItem '2' ('Sistema               ({0} tweaks)' -f @(Get-TweaksByCategory 'sistema').Count)
-        Write-MenuItem '3' ('Rendimiento y red     ({0} tweaks)' -f @(Get-TweaksByCategory 'rendimiento').Count)
+        Write-MenuItem '1' (TF 'Privacidad ({0} tweaks)' @(@(Get-TweaksByCategory 'privacidad').Count))
+        Write-MenuItem '2' (TF 'Sistema ({0} tweaks)' @(@(Get-TweaksByCategory 'sistema').Count))
+        Write-MenuItem '3' (TF 'Rendimiento y red ({0} tweaks)' @(@(Get-TweaksByCategory 'rendimiento').Count))
         Write-MenuItem '4' 'Desinstalar apps preinstaladas'
-        Write-MenuItem '5' ('ZONA DE PELIGRO       ({0} tweaks avanzados)' -f @(Get-TweaksByCategory 'avanzado').Count) 'Red'
+        Write-MenuItem '5' (TF 'ZONA DE PELIGRO ({0} tweaks avanzados)' @(@(Get-TweaksByCategory 'avanzado').Count)) 'Red'
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí una categoría'
+        $op = Read-GonixInput '   Elegí una categoría'
         switch ($op) {
             '1' { Show-TweakCategory -Categoria 'privacidad'  -Titulo 'Privacidad' }
             '2' { Show-TweakCategory -Categoria 'sistema'     -Titulo 'Sistema' }
@@ -338,8 +480,8 @@ function Show-TweakCategory {
     param([string]$Categoria, [string]$Titulo, [string]$Aviso = '')
     while ($true) {
         Write-Banner
-        Write-Host "   --- $Titulo ---" -ForegroundColor Magenta
-        if ($Aviso) { foreach ($l in ($Aviso -split "`n")) { Write-Host "   $l" -ForegroundColor Yellow } }
+        Write-Host (TF '   --- {0} ---' @((T $Titulo))) -ForegroundColor Magenta
+        if ($Aviso) { foreach ($l in ($Aviso -split "`n")) { Write-Host ("   " + (T $l)) -ForegroundColor Yellow } }
         Write-Host ''
         $lista = @(Get-TweaksByCategory $Categoria)
         for ($i = 0; $i -lt $lista.Count; $i++) {
@@ -348,7 +490,7 @@ function Show-TweakCategory {
             if ($e -eq $true)      { $marca = '[ON]'; $color = 'Green' }
             elseif ($e -eq $false) { $marca = '[  ]'; $color = Get-RiskColor $t }
             else                   { $marca = '[??]'; $color = Get-RiskColor $t }
-            Write-Host ('   {0,2}. {1} {2}{3}' -f ($i + 1), $marca, $t.nombre, (Get-RiskSuffix $t)) -ForegroundColor $color
+            Write-Host (TF '   {0,2}. {1} {2}{3}' @(($i + 1), $marca, $t.nombre, (Get-RiskSuffix $t))) -ForegroundColor $color
         }
         Write-Host ''
         Write-Info '[ON] aplicado   [  ] pendiente   [??] no se puede detectar'
@@ -356,7 +498,7 @@ function Show-TweakCategory {
         if ($Categoria -ne 'avanzado') { Write-Info '"A" = aplicar todos los pendientes de riesgo bajo' }
         Write-Info 'Enter o 0 para volver'
         Write-Host ''
-        $op = (Read-Host '   Tu elección').Trim()
+        $op = (Read-GonixInput '   Tu elección').Trim()
         if ($op -eq '' -or $op -eq '0') { return }
 
         if ($op -match '^[dD]\s*(\d{1,3})$') {
@@ -388,7 +530,7 @@ function Show-TweakCategory {
 function Show-HistoryMenu {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Historial y deshacer ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Historial y deshacer ---') -ForegroundColor Magenta
         Write-Host ''
         $lotes = @(Get-Lotes)
         if ($lotes.Count -eq 0) {
@@ -397,7 +539,7 @@ function Show-HistoryMenu {
         }
         for ($i = 0; $i -lt $lotes.Count; $i++) {
             $l = $lotes[$i]
-            Write-Host ('   [{0}] {1}  -  {2} cambio(s)' -f ($i + 1), $l.Fecha, $l.Cambios) -ForegroundColor White
+            Write-Host (TF '   [{0}] {1}  -  {2} cambio(s)' @(($i + 1), $l.Fecha, $l.Cambios)) -ForegroundColor White
             $nombres = $l.Nombres
             if ($nombres.Length -gt 110) { $nombres = $nombres.Substring(0, 107) + '...' }
             Write-Host "       $nombres" -ForegroundColor DarkGray
@@ -405,17 +547,17 @@ function Show-HistoryMenu {
         Write-Host ''
         Write-Info 'Elegí el número a deshacer: se revierten todos los cambios de ese lote.'
         Write-Info 'Enter o 0 para volver.'
-        $op = Read-Host '   Tu elección'
+        $op = Read-GonixInput '   Tu elección'
         if ([string]::IsNullOrWhiteSpace($op) -or $op -eq '0') { return }
         $n = 0
         if (-not [int]::TryParse($op, [ref]$n) -or $n -lt 1 -or $n -gt $lotes.Count) {
             Write-Warn 'Opción inválida.'; Start-Sleep 1; continue
         }
-        if (-not (Confirm-Gonix "¿Deshacer el lote del $($lotes[$n - 1].Fecha)?")) { continue }
+        if (-not (Confirm-Gonix (TF '¿Deshacer el lote del {0}?' @($lotes[$n - 1].Fecha)))) { continue }
         $r = @(Undo-Lote -Lote $lotes[$n - 1].Lote) | Select-Object -Last 1
         Write-Host ''
-        if ($r.Fallos -eq 0) { Write-Ok "Se revirtieron $($r.Ok) cambio(s)." }
-        else { Write-Warn "Se revirtieron $($r.Ok) de $($r.Total). Los que fallaron siguen en el historial." }
+        if ($r.Fallos -eq 0) { Write-Ok (TF 'Se revirtieron {0} cambio(s).' @($r.Ok)) }
+        else { Write-Warn (TF 'Se revirtieron {0} de {1}. Los que fallaron siguen en el historial.' @($r.Ok, $r.Total)) }
         Write-Info 'Algunos cambios se ven recién al reiniciar o cerrar sesión.'
         Write-Host ''; Wait-Enter
     }

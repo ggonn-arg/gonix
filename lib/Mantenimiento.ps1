@@ -17,17 +17,34 @@ function Get-FolderSize {
 function Clear-FolderContents {
     param([string]$Ruta)
     if (-not (Test-Path -LiteralPath $Ruta)) { return }
-    foreach ($i in @(Get-ChildItem -LiteralPath $Ruta -Force -ErrorAction SilentlyContinue)) {
-        # Nunca borrar la carpeta desde la que corre Gonix (modo "una línea")
-        if ($script:GonixRoot.StartsWith($i.FullName, [StringComparison]::OrdinalIgnoreCase)) { continue }
-        if ($i.Name -like 'gonix_*') { continue }
-        Remove-Item -LiteralPath $i.FullName -Recurse -Force -ErrorAction SilentlyContinue
+    $limite = (Get-Date).AddHours(-24)
+    $raizGonix = [IO.Path]::GetFullPath($script:GonixRoot).TrimEnd('\')
+    $prefijoGonix = $raizGonix + '\'
+    $archivos = @(Get-ChildItem -LiteralPath $Ruta -Recurse -Force -File -ErrorAction SilentlyContinue)
+    foreach ($archivo in $archivos) {
+        $rutaArchivo = [IO.Path]::GetFullPath($archivo.FullName)
+        if ($archivo.LastWriteTime -ge $limite -or $archivo.Name -like 'gonix_*' -or
+            $rutaArchivo.Equals($raizGonix, [StringComparison]::OrdinalIgnoreCase) -or
+            $rutaArchivo.StartsWith($prefijoGonix, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        Remove-Item -LiteralPath $archivo.FullName -Force -ErrorAction SilentlyContinue
+    }
+
+    $directorios = @(Get-ChildItem -LiteralPath $Ruta -Recurse -Force -Directory -ErrorAction SilentlyContinue |
+        Sort-Object { $_.FullName.Length } -Descending)
+    foreach ($directorio in $directorios) {
+        $rutaDirectorio = [IO.Path]::GetFullPath($directorio.FullName)
+        $esRaizGonix = $raizGonix.Equals($rutaDirectorio, [StringComparison]::OrdinalIgnoreCase)
+        $contieneGonix = $raizGonix.StartsWith($rutaDirectorio.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
+        if ($directorio.LastWriteTime -ge $limite -or $directorio.Name -like 'gonix_*' -or
+            $esRaizGonix -or $contieneGonix -or
+            @(Get-ChildItem -LiteralPath $directorio.FullName -Force -ErrorAction SilentlyContinue).Count -gt 0) { continue }
+        Remove-Item -LiteralPath $directorio.FullName -Force -ErrorAction SilentlyContinue
     }
 }
 
 function Invoke-Cleanup {
     Write-Banner
-    Write-Host '   --- Limpieza de archivos temporales ---' -ForegroundColor Magenta
+    Write-Host (T '   --- Limpieza de archivos temporales ---') -ForegroundColor Magenta
     Write-Host ''
     Write-Info 'Calculando tamaño...'
     $objetivos = @(
@@ -38,9 +55,9 @@ function Invoke-Cleanup {
     foreach ($o in $objetivos) {
         $o | Add-Member -NotePropertyName Bytes -NotePropertyValue (Get-FolderSize $o.Ruta)
         $total += $o.Bytes
-        Write-Host ('   - {0,-26} {1,8:N1} MB' -f $o.Nombre, ($o.Bytes / 1MB)) -ForegroundColor White
+        Write-Host (TF '   - {0,-26} {1,8:N1} MB' @((T $o.Nombre), ($o.Bytes / 1MB))) -ForegroundColor White
     }
-    Write-Host '   - Papelera de reciclaje' -ForegroundColor White
+    Write-Host (T '   - Papelera de reciclaje') -ForegroundColor White
     Write-Host ''
     Write-Info 'Los archivos en uso se omiten. Esta limpieza no se puede deshacer.'
     if (-not (Confirm-Gonix '¿Limpiar ahora?')) { Write-Warn 'Cancelado.'; return }
@@ -51,7 +68,7 @@ function Invoke-Cleanup {
     $despues = [int64]0
     foreach ($o in $objetivos) { $despues += (Get-FolderSize $o.Ruta) }
     $liberado = [math]::Max(0, ($total - $despues)) / 1MB
-    Write-Ok ('Listo. Se liberaron aproximadamente {0:N1} MB.' -f $liberado)
+    Write-Ok (TF 'Listo. Se liberaron aproximadamente {0:N1} MB.' @($liberado))
     Write-Log ('LIMPIEZA: {0:N1} MB liberados' -f $liberado)
 }
 
@@ -89,9 +106,9 @@ function Reset-WindowsUpdateComponents {
             if (Test-Path -LiteralPath $d) {
                 try {
                     Rename-Item -LiteralPath $d -NewName ((Split-Path $d -Leaf) + ".old-$stamp") -ErrorAction Stop
-                    Write-Ok "$(Split-Path $d -Leaf) renombrada."
+                    Write-Ok (TF '{0} renombrada.' @((Split-Path $d -Leaf)))
                 }
-                catch { Write-Fail "No se pudo renombrar $(Split-Path $d -Leaf): $($_.Exception.Message)" }
+                catch { Write-Fail (TF 'No se pudo renombrar {0}: {1}' @((Split-Path $d -Leaf), $_.Exception.Message)) }
             }
         }
     }
@@ -106,28 +123,28 @@ function Get-GonixOptionalFeatureDefinitions {
     @(
         [pscustomobject]@{
             FeatureName = 'Microsoft-Windows-Subsystem-Linux'
-            Nombre = 'Subsistema de Windows para Linux (WSL)'
-            Descripcion = 'Habilita el componente WSL; no instala una distribución. WSL 2 también requiere Plataforma de máquina virtual.'
+            Nombre = T 'Subsistema de Windows para Linux (WSL)'
+            Descripcion = T 'Habilita el componente WSL; no instala una distribución. WSL 2 también requiere Plataforma de máquina virtual.'
         }
         [pscustomobject]@{
             FeatureName = 'VirtualMachinePlatform'
-            Nombre = 'Plataforma de máquina virtual'
-            Descripcion = 'Componente usado por WSL 2 y algunas herramientas de virtualización. La virtualización debe estar habilitada en UEFI/BIOS.'
+            Nombre = T 'Plataforma de máquina virtual'
+            Descripcion = T 'Componente usado por WSL 2 y algunas herramientas de virtualización. La virtualización debe estar habilitada en UEFI/BIOS.'
         }
         [pscustomobject]@{
             FeatureName = 'Microsoft-Hyper-V-All'
-            Nombre = 'Hyper-V'
-            Descripcion = 'Hipervisor de Microsoft. Cambiarlo puede afectar máquinas virtuales, WSL 2, Docker u otros hipervisores.'
+            Nombre = T 'Hyper-V'
+            Descripcion = T 'Hipervisor de Microsoft. Cambiarlo puede afectar máquinas virtuales, WSL 2, Docker u otros hipervisores.'
         }
         [pscustomobject]@{
             FeatureName = 'Containers-DisposableClientVM'
-            Nombre = 'Windows Sandbox'
-            Descripcion = 'Entorno temporal aislado; requiere edición compatible y virtualización de hardware.'
+            Nombre = T 'Windows Sandbox'
+            Descripcion = T 'Entorno temporal aislado; requiere edición compatible y virtualización de hardware.'
         }
         [pscustomobject]@{
             FeatureName = 'NetFx3'
-            Nombre = '.NET Framework 3.5'
-            Descripcion = 'Compatibilidad para aplicaciones antiguas. Si faltan archivos, Windows puede descargarlos desde Windows Update.'
+            Nombre = T '.NET Framework 3.5'
+            Descripcion = T 'Compatibilidad para aplicaciones antiguas. Si faltan archivos, Windows puede descargarlos desde Windows Update.'
         }
     )
 }
@@ -151,7 +168,7 @@ function Get-GonixOptionalFeatures {
             })
         }
         catch {
-            Write-Warn "Se omitió '$($definicion.Nombre)': $($_.Exception.Message)"
+            Write-Warn (TF "Se omitió '{0}': {1}" @($definicion.Nombre, $_.Exception.Message))
         }
     }
     return @($resultados.ToArray())
@@ -228,7 +245,7 @@ function Invoke-GonixOptionalFeatureChange {
         throw "No se pudo guardar el historial ($errorHistorial); se restauró el estado anterior de '$Nombre'."
     }
     Write-Log ('FUNCION WINDOWS {0}: {1} -> {2}' -f $FeatureName, $estadoAnterior, $estadoNuevo)
-    Write-Ok "Se solicitó $verbo '$Nombre'."
+    Write-Ok (TF "Se solicitó {0} '{1}'." @($verbo, $Nombre))
     if ($reinicio) { Write-Warn 'Windows indicó que hace falta reiniciar para completar el cambio.' }
     return [pscustomobject]@{ Changed = $true; RestartNeeded = $reinicio }
 }
@@ -249,7 +266,7 @@ function Restore-GonixOptionalFeatureState {
 
     $operacion = Set-GonixOptionalFeatureState -FeatureName $FeatureName -State $State
     if ($operacion -and $operacion.PSObject.Properties['RestartNeeded'] -and $operacion.RestartNeeded) {
-        Write-Warn "La reversión de '$FeatureName' requiere reiniciar Windows."
+        Write-Warn (TF "La reversión de '{0}' requiere reiniciar Windows." @($FeatureName))
     }
     Write-Log "RESTAURAR FUNCION WINDOWS $FeatureName -> $State"
 }
@@ -269,13 +286,13 @@ function Get-GonixOptionalFeatureStateLabel {
 function Show-OptionalFeatureManager {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Funciones opcionales de Windows ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Funciones opcionales de Windows ---') -ForegroundColor Magenta
         Write-Warn 'No son ajustes de rendimiento. Cambiarlas puede afectar WSL, máquinas virtuales y apps que dependan de ellas.'
         Write-Host ''
 
         try { $features = @(Get-GonixOptionalFeatures) }
         catch {
-            Write-Fail "No se pudieron consultar las funciones opcionales: $($_.Exception.Message)"
+            Write-Fail (TF 'No se pudieron consultar las funciones opcionales: {0}' @($_.Exception.Message))
             Write-Host ''; Wait-Enter
             return
         }
@@ -287,11 +304,11 @@ function Show-OptionalFeatureManager {
 
         for ($i = 0; $i -lt $features.Count; $i++) {
             $state = Get-GonixOptionalFeatureStateLabel $features[$i].Estado
-            Write-Host ('   {0,2}. [{1}] {2}' -f ($i + 1), $state, $features[$i].Nombre) -ForegroundColor White
+            Write-Host (TF '   {0,2}. [{1}] {2}' @(($i + 1), (T $state), (T $features[$i].Nombre))) -ForegroundColor White
         }
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí una función para cambiar'
+        $op = Read-GonixInput '   Elegí una función para cambiar'
         if ([string]::IsNullOrWhiteSpace($op) -or $op -eq '0') { return }
         $n = 0
         if (-not [int]::TryParse($op, [ref]$n) -or $n -lt 1 -or $n -gt $features.Count) {
@@ -305,7 +322,7 @@ function Show-OptionalFeatureManager {
             [void](Invoke-GonixOptionalFeatureChange -FeatureName $feature.FeatureName -Nombre $feature.Nombre)
         }
         catch {
-            Write-Fail "No se pudo cambiar '$($feature.Nombre)': $($_.Exception.Message)"
+            Write-Fail (TF "No se pudo cambiar '{0}': {1}" @($feature.Nombre, $_.Exception.Message))
             Write-Log "FUNCION WINDOWS $($feature.FeatureName): $($_.Exception.Message)"
         }
         Write-Host ''
@@ -316,7 +333,7 @@ function Show-OptionalFeatureManager {
 function Show-MaintenanceMenu {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Limpieza y reparación ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Limpieza y reparación ---') -ForegroundColor Magenta
         Write-Host ''
         Write-MenuItem '1' 'Limpiar archivos temporales y papelera'
         Write-MenuItem '2' 'Verificar archivos del sistema (SFC)'
@@ -327,7 +344,7 @@ function Show-MaintenanceMenu {
         Write-MenuItem '7' 'Administrar funciones opcionales de Windows'
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí una opción'
+        $op = Read-GonixInput '   Elegí una opción'
         $valida = $true
         switch ($op) {
             '0' { return }
@@ -388,11 +405,11 @@ function Resume-WindowsUpdates {
 function Show-UpdateMenu {
     while ($true) {
         Write-Banner
-        Write-Host '   --- Windows Update ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Windows Update ---') -ForegroundColor Magenta
         Write-Host ''
         $fin = Get-UpdatePauseEnd
-        if ($fin) { Write-Host ("   Estado: PAUSADO hasta el {0:dd/MM/yyyy HH:mm}" -f $fin) -ForegroundColor Yellow }
-        else { Write-Host '   Estado: activo' -ForegroundColor Green }
+        if ($fin) { Write-Host (TF '   Estado: PAUSADO hasta el {0:dd/MM/yyyy HH:mm}' @($fin)) -ForegroundColor Yellow }
+        else { Write-Host (T '   Estado: activo') -ForegroundColor Green }
         Write-Host ''
         Write-Info 'La pausa tiene fecha de vencimiento: Windows retoma solo las actualizaciones.'
         Write-Info 'No la dejes pasar de largo: las de seguridad se instalan recién al reanudar.'
@@ -404,7 +421,7 @@ function Show-UpdateMenu {
         Write-MenuItem '5' 'Abrir Windows Update'
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí una opción'
+        $op = Read-GonixInput '   Elegí una opción'
         try {
             switch ($op) {
                 '0' { return }
@@ -443,7 +460,7 @@ function Show-BloatwareMenu {
     $apps = Read-JsonArray (Join-Path $script:GonixRoot 'tweaks\bloatware.json')
     while ($true) {
         Write-Banner
-        Write-Host '   --- Desinstalar apps preinstaladas ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Desinstalar apps preinstaladas ---') -ForegroundColor Magenta
         Write-Info 'Buscando apps instaladas...'
         $instaladas = @{}
         foreach ($p in @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue)) { $instaladas[$p.Name] = $true }
@@ -451,16 +468,16 @@ function Show-BloatwareMenu {
         for ($i = 0; $i -lt $apps.Count; $i++) {
             $a = $apps[$i]
             if ($instaladas.ContainsKey($a.paquete)) {
-                Write-Host ('   [{0,2}] {1}' -f ($i + 1), $a.nombre) -ForegroundColor White
+                Write-Host (TF '   [{0,2}] {1}' @(($i + 1), (T $a.nombre))) -ForegroundColor White
             }
             else {
-                Write-Host ('   [{0,2}] {1}  (no instalada)' -f ($i + 1), $a.nombre) -ForegroundColor DarkGray
+                Write-Host (TF '   [{0,2}] {1}  (no instalada)' @(($i + 1), (T $a.nombre))) -ForegroundColor DarkGray
             }
         }
         Write-Host ''
         Write-Info 'Escribí números (ej: 1,3,5-7) o T para todas las instaladas. Enter o 0 para volver.'
         Write-Info 'No se pueden restaurar desde Gonix; se reinstalan desde Microsoft Store.'
-        $sel = Read-Host '   Tu elección'
+        $sel = Read-GonixInput '   Tu elección'
         if ([string]::IsNullOrWhiteSpace($sel) -or $sel -eq '0') { return }
 
         if ($sel -match '^[Tt]$') {
@@ -472,8 +489,8 @@ function Show-BloatwareMenu {
 
         Write-Host ''
         foreach ($n in $idx) {
-            Write-Host "   - $($apps[$n].nombre)" -ForegroundColor Yellow
-            if ($apps[$n].aviso) { Write-Host "     $($apps[$n].aviso)" -ForegroundColor DarkYellow }
+            Write-Host ("   - " + (T $apps[$n].nombre)) -ForegroundColor Yellow
+            if ($apps[$n].aviso) { Write-Host ("     " + (T $apps[$n].aviso)) -ForegroundColor DarkYellow }
         }
         Write-Host ''
         if (-not (Confirm-Gonix '¿Eliminar estas apps?')) { Write-Warn 'Cancelado.'; continue }
@@ -481,11 +498,11 @@ function Show-BloatwareMenu {
         foreach ($n in $idx) {
             $a = $apps[$n]
             try {
-                if (Remove-AppxCompleto -Paquete $a.paquete) { Write-Ok "$($a.nombre) eliminada." }
-                else { Write-Warn "$($a.nombre) no estaba instalada." }
+                if (Remove-AppxCompleto -Paquete $a.paquete) { Write-Ok (TF '{0} eliminada.' @((T $a.nombre))) }
+                else { Write-Warn (TF '{0} no estaba instalada.' @((T $a.nombre))) }
                 Write-Log "BLOATWARE: $($a.paquete) eliminada"
             }
-            catch { Write-Fail "$($a.nombre): $($_.Exception.Message)" }
+            catch { Write-Fail (TF '{0}: {1}' @((T $a.nombre), $_.Exception.Message)) }
         }
         Write-Host ''
         Wait-Enter
@@ -499,14 +516,14 @@ function Show-AppCategory {
     param($Cat)
     while ($true) {
         Write-Banner
-        Write-Host "   --- $($Cat.categoria) ---" -ForegroundColor Magenta
+        Write-Host (TF '   --- {0} ---' @((T $Cat.categoria))) -ForegroundColor Magenta
         Write-Host ''
         for ($i = 0; $i -lt $Cat.apps.Count; $i++) {
-            Write-Host ('   [{0,2}] {1}' -f ($i + 1), $Cat.apps[$i].nombre) -ForegroundColor White
+            Write-Host (TF '   [{0,2}] {1}' @(($i + 1), (T $Cat.apps[$i].nombre))) -ForegroundColor White
         }
         Write-Host ''
         Write-Info 'Escribí números (ej: 1,3,5-7) o T para todas. Enter o 0 para volver.'
-        $sel = Read-Host '   Qué instalar'
+        $sel = Read-GonixInput '   Qué instalar'
         if ([string]::IsNullOrWhiteSpace($sel) -or $sel -eq '0') { return }
 
         if ($sel -match '^[Tt]$') { $idx = @(0..($Cat.apps.Count - 1)) }
@@ -516,12 +533,12 @@ function Show-AppCategory {
         Write-Host ''
         foreach ($n in $idx) {
             $app = $Cat.apps[$n]
-            Write-Host "   -> $($app.nombre)..." -ForegroundColor DarkGray
+            Write-Host (TF '   -> {0}...' @((T $app.nombre))) -ForegroundColor DarkGray
             & winget.exe install --id $app.id -e --silent --accept-package-agreements --accept-source-agreements
             $code = $LASTEXITCODE
-            if ($code -eq 0) { Write-Ok "$($app.nombre) instalada." }
-            elseif ($code -eq -1978335135 -or $code -eq -1978335189) { Write-Info "$($app.nombre) ya estaba instalada (o está al día)." }
-            else { Write-Fail "$($app.nombre): winget terminó con el código $code." }
+            if ($code -eq 0) { Write-Ok (TF '{0} instalada.' @((T $app.nombre))) }
+            elseif ($code -eq -1978335135 -or $code -eq -1978335189) { Write-Info (TF '{0} ya estaba instalada (o está al día).' @((T $app.nombre))) }
+            else { Write-Fail (TF '{0}: winget terminó con el código {1}.' @((T $app.nombre), $code)) }
             Write-Log "WINGET $($app.id): código $code"
         }
         Write-Host ''
@@ -535,7 +552,7 @@ function Show-InstalledApplications {
     $code = $LASTEXITCODE
     if ($code -eq 0) { Write-Ok 'Consulta de aplicaciones instaladas finalizada.' }
     else {
-        Write-Fail "No se pudieron consultar las aplicaciones instaladas (código $code)."
+        Write-Fail (TF 'No se pudieron consultar las aplicaciones instaladas (código {0}).' @($code))
         Write-Log "WINGET list: código $code"
     }
     Write-Host ''
@@ -548,7 +565,7 @@ function Show-AppUpdates {
     $code = $LASTEXITCODE
     if ($code -eq 0) { Write-Ok 'Búsqueda de actualizaciones finalizada.' }
     else {
-        Write-Fail "No se pudieron buscar actualizaciones (código $code)."
+        Write-Fail (TF 'No se pudieron buscar actualizaciones (código {0}).' @($code))
         Write-Log "WINGET upgrade: código $code"
     }
     Write-Host ''
@@ -566,7 +583,7 @@ function Invoke-AppUpdates {
     $code = $LASTEXITCODE
     if ($code -eq 0) { Write-Ok 'Proceso de actualización finalizado.' }
     else {
-        Write-Fail "WinGet terminó con el código $code. Algunas aplicaciones podrían no haberse actualizado."
+        Write-Fail (TF 'WinGet terminó con el código {0}. Algunas aplicaciones podrían no haberse actualizado.' @($code))
         Write-Log "WINGET upgrade --all: código $code"
     }
     Write-Host ''
@@ -579,7 +596,7 @@ function Update-WinGetSources {
     $code = $LASTEXITCODE
     if ($code -eq 0) { Write-Ok 'Fuentes de WinGet actualizadas.' }
     else {
-        Write-Fail "No se pudieron actualizar las fuentes de WinGet (código $code)."
+        Write-Fail (TF 'No se pudieron actualizar las fuentes de WinGet (código {0}).' @($code))
         Write-Log "WINGET source update: código $code"
     }
     Write-Host ''
@@ -588,7 +605,7 @@ function Update-WinGetSources {
 
 function Show-WinGetRecoveryGuide {
     Write-Banner
-    Write-Host '   --- Recuperar WinGet ---' -ForegroundColor Magenta
+    Write-Host (T '   --- Recuperar WinGet ---') -ForegroundColor Magenta
     Write-Info 'WinGet forma parte de Instalador de aplicación (App Installer) de Microsoft.'
     Write-Info 'En Microsoft Store, abrí Biblioteca > Obtener actualizaciones y actualizá App Installer.'
     Write-Info 'Si WinGet abre pero no encuentra paquetes, elegí primero "Actualizar fuentes".'
@@ -599,7 +616,7 @@ function Show-WinGetRecoveryGuide {
             Write-Ok 'Se abrió la página de App Installer.'
         }
         catch {
-            Write-Fail "No se pudo abrir Microsoft Store: $($_.Exception.Message)"
+            Write-Fail (TF 'No se pudo abrir Microsoft Store: {0}' @($_.Exception.Message))
             Write-Info 'Abrí Microsoft Store manualmente y buscá "Instalador de aplicación".'
             Write-Log "WINGET abrir Microsoft Store: $($_.Exception.Message)"
         }
@@ -620,7 +637,7 @@ function Show-AppInstaller {
     )
     while ($true) {
         Write-Banner
-        Write-Host '   --- Aplicaciones y actualizaciones (WinGet) ---' -ForegroundColor Magenta
+        Write-Host (T '   --- Aplicaciones y actualizaciones (WinGet) ---') -ForegroundColor Magenta
         Write-Host ''
         for ($i = 0; $i -lt $cats.Count; $i++) { Write-MenuItem ($i + 1) $cats[$i].categoria }
         for ($i = 0; $i -lt $actions.Count; $i++) {
@@ -632,7 +649,7 @@ function Show-AppInstaller {
         }
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
-        $op = Read-Host '   Elegí una opción'
+        $op = Read-GonixInput '   Elegí una opción'
         if ([string]::IsNullOrWhiteSpace($op) -or $op -eq '0') { return }
         $n = 0
         if (-not [int]::TryParse($op, [ref]$n) -or $n -lt 1 -or $n -gt ($cats.Count + $actions.Count)) {

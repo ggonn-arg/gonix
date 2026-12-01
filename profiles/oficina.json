@@ -1,6 +1,6 @@
 {
   "nombre": "Oficina",
-  "descripcion": "Un Windows más limpio y privado para trabajar, sin tocar el rendimiento ni la energía.",
+  "descripcion": "Incluye el perfil Recomendado y ajustes para una experiencia de trabajo más limpia: historial de actividad, arranque de apps y procesos de Edge en segundo plano.",
   "tweaks": [
     "disable-telemetry",
     "disable-feedback",
@@ -11,6 +11,9 @@
     "disable-windows-search-bing",
     "disable-widgets",
     "disable-activity-history",
-    "show-file-extensions"
+    "show-file-extensions",
+    "enable-end-task",
+    "disable-edge-background",
+    "disable-startup-delay"
   ]
 }

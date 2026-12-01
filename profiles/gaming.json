@@ -1,7 +1,17 @@
 {
   "nombre": "Gaming",
-  "descripcion": "Incluye ajustes de FPS, latencia, controles y energía. Algunos pueden aumentar el consumo/calor o causar problemas de compatibilidad; Gonix pedirá escribir ACEPTO y ofrecerá crear un punto de restauración. No garantiza más FPS.",
+  "descripcion": "Incluye el perfil Recomendado y ajustes básicos de juego, latencia y controles. No aplica ajustes de energía de alto riesgo ni garantiza más FPS.",
   "tweaks": [
+    "disable-telemetry",
+    "disable-start-suggestions",
+    "disable-consumer-features",
+    "disable-widgets",
+    "disable-windows-search-bing",
+    "disable-advertising-id",
+    "disable-tailored-experiences",
+    "disable-feedback",
+    "show-file-extensions",
+    "enable-end-task",
     "enable-game-mode",
     "disable-gamedvr",
     "disable-background-apps",
@@ -10,10 +20,6 @@
     "disable-network-throttling",
     "disable-usb-selective-suspend",
     "gpu-scheduling",
-    "disable-edge-background",
-    "ultimate-performance-plan",
-    "disable-core-parking",
-    "win32-priority-separation",
-    "disable-fso"
+    "disable-edge-background"
   ]
 }

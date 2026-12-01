@@ -2,7 +2,135 @@
 #  Helpers.ps1 - Utilidades comunes (mensajes, registro, servicios)
 # ============================================================
 
-function Get-GonixVersion { '1.0.0' }
+function Get-GonixVersion {
+    if (-not $script:GonixRoot) { return 'dev' }
+    $versionPath = Join-Path $script:GonixRoot 'VERSION'
+    if (-not (Test-Path -LiteralPath $versionPath -PathType Leaf)) {
+        throw "No se encontró el archivo de versión: $versionPath"
+    }
+    $version = (Get-Content -LiteralPath $versionPath -Raw -Encoding ASCII).Trim()
+    if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') {
+        throw "Versión inválida en $versionPath"
+    }
+    return $version
+}
+
+$script:GonixLocale = $null
+$script:GonixLanguageCode = 'es-AR'
+
+function Get-GonixLanguages {
+    @(
+        [pscustomobject]@{ Code = 'es-AR'; NativeName = 'Español (Latinoamérica)' }
+        [pscustomobject]@{ Code = 'en-US'; NativeName = 'English' }
+    )
+}
+
+function Get-DetectedGonixLanguage {
+    $culture = [Globalization.CultureInfo]::CurrentUICulture.Name
+    switch -Regex ($culture) {
+        '^en' { return 'en-US' }
+        '^es' { return 'es-AR' }
+        default { return 'en-US' }
+    }
+}
+
+function Get-GonixConsentPhrase {
+    switch ($script:GonixLanguageCode) {
+        'en-US' { return 'I ACCEPT' }
+        default { return 'ACEPTO' }
+    }
+}
+
+function Test-GonixConsentResponse {
+    param([AllowNull()][string]$Response)
+    $valid = @((Get-GonixConsentPhrase), 'ACEPTO', 'I ACCEPT')
+    return ($valid -contains ([string]$Response).Trim())
+}
+
+function Get-GonixSettingsPath {
+    $directory = if ($env:GONIX_TEST_DATA_ROOT) {
+        $env:GONIX_TEST_DATA_ROOT
+    } else {
+        Join-Path $env:APPDATA 'Gonix'
+    }
+    if (-not (Test-Path -LiteralPath $directory)) {
+        New-Item -ItemType Directory -Path $directory -Force | Out-Null
+    }
+    return (Join-Path $directory 'settings.json')
+}
+
+function Initialize-GonixLocalization {
+    $language = Get-DetectedGonixLanguage
+    $settingsPath = Get-GonixSettingsPath
+    if (Test-Path -LiteralPath $settingsPath) {
+        try {
+            $settings = Read-JsonObject $settingsPath
+            if ($settings.language -and @((Get-GonixLanguages).Code) -contains [string]$settings.language) {
+                $language = [string]$settings.language
+            }
+            elseif ($settings.language) {
+                Write-Warn (TF "Idioma guardado no compatible: '{0}'. Se usará el idioma de Windows." @($settings.language))
+            }
+        }
+        catch {
+            Write-Warn (TF 'No se pudo leer la preferencia de idioma: {0}. Se usará el idioma de Windows.' @($_.Exception.Message))
+        }
+    }
+
+    $localePath = Join-Path (Join-Path $script:GonixRoot 'locales') "$language.json"
+    $locale = Read-JsonObject $localePath
+    if ([string]$locale.code -ne $language) {
+        throw "El archivo de idioma '$localePath' no declara el código esperado."
+    }
+    $script:GonixLanguageCode = $language
+    $script:GonixLocale = $locale
+}
+
+function Set-GonixLanguage {
+    param([Parameter(Mandatory = $true)][string]$LanguageCode)
+    if (@((Get-GonixLanguages).Code) -notcontains $LanguageCode) {
+        throw "Idioma no compatible: '$LanguageCode'."
+    }
+    $localePath = Join-Path (Join-Path $script:GonixRoot 'locales') "$LanguageCode.json"
+    $locale = Read-JsonObject $localePath
+    if ([string]$locale.code -ne $LanguageCode) {
+        throw "El archivo de idioma '$localePath' no declara el código esperado."
+    }
+
+    $settingsPath = Get-GonixSettingsPath
+    $settings = [pscustomobject]@{ language = $LanguageCode }
+    $settings | ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding UTF8
+    $script:GonixLanguageCode = $LanguageCode
+    $script:GonixLocale = $locale
+}
+
+function T {
+    param([AllowEmptyString()][string]$Text)
+    if (-not $script:GonixLocale -or -not $script:GonixLocale.text -or [string]::IsNullOrEmpty($Text)) {
+        return $Text
+    }
+    $match = [regex]::Match($Text, '^(\s*)(.*?)(\s*)$')
+    $translation = $script:GonixLocale.text.PSObject.Properties[$match.Groups[2].Value]
+    if ($translation) { return $match.Groups[1].Value + [string]$translation.Value + $match.Groups[3].Value }
+    return $Text
+}
+
+function TF {
+    param([string]$Template, [object[]]$Arguments = @())
+    $culture = [Globalization.CultureInfo]::GetCultureInfo($script:GonixLanguageCode)
+    return [string]::Format($culture, (T $Template), $Arguments)
+}
+
+function Get-GonixLocalizedCatalogEntry {
+    param(
+        [Parameter(Mandatory = $true)][ValidateSet('profiles','tweaks')][string]$Kind,
+        [Parameter(Mandatory = $true)][string]$Id
+    )
+    if (-not $script:GonixLocale -or -not $script:GonixLocale.$Kind) { return $null }
+    $entry = $script:GonixLocale.$Kind.PSObject.Properties[$Id]
+    if ($entry) { return $entry.Value }
+    return $null
+}
 
 function Test-Admin {
     ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
@@ -17,7 +145,60 @@ function Get-DataDir {
         Join-Path $env:ProgramData 'Gonix'
     }
     if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    if (-not $env:GONIX_TEST_DATA_ROOT) {
+        $directory = Get-Item -LiteralPath $d -Force -ErrorAction Stop
+        if (-not $directory.PSIsContainer -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "La carpeta de datos de Gonix no es un directorio seguro: '$d'."
+        }
+        Set-GonixProtectedAcl -Path $d -Directory
+    }
     return $d
+}
+
+function Set-GonixProtectedAcl {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [switch]$Directory
+    )
+    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRuleSpecific($rule) }
+
+    $administrators = New-Object Security.Principal.SecurityIdentifier('S-1-5-32-544')
+    $system = New-Object Security.Principal.SecurityIdentifier('S-1-5-18')
+    $acl.SetOwner($administrators)
+    $inheritance = if ($Directory) {
+        [Security.AccessControl.InheritanceFlags]::ContainerInherit -bor
+            [Security.AccessControl.InheritanceFlags]::ObjectInherit
+    } else {
+        [Security.AccessControl.InheritanceFlags]::None
+    }
+    $propagation = [Security.AccessControl.PropagationFlags]::None
+    $allow = [Security.AccessControl.AccessControlType]::Allow
+    foreach ($sid in @($administrators, $system)) {
+        $access = New-Object Security.AccessControl.FileSystemAccessRule(
+            $sid,
+            [Security.AccessControl.FileSystemRights]::FullControl,
+            $inheritance,
+            $propagation,
+            $allow
+        )
+        [void]$acl.AddAccessRule($access)
+    }
+    Set-Acl -LiteralPath $Path -AclObject $acl -ErrorAction Stop
+}
+
+function Test-GonixTrustedHistoryOwner {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    if ($env:GONIX_TEST_DATA_ROOT) { return $true }
+
+    $ownerSid = (Get-Acl -LiteralPath $Path -ErrorAction Stop).GetOwner(
+        [Security.Principal.SecurityIdentifier]
+    ).Value
+    if ($ownerSid -in @('S-1-5-32-544', 'S-1-5-18')) { return $true }
+
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    return ($ownerSid -eq $identity.User.Value -and (Test-Admin))
 }
 
 function Write-Log {
@@ -29,24 +210,34 @@ function Write-Log {
 }
 
 # ---------- Mensajes ----------
-function Write-Ok   { param([string]$T) Write-Host "   [OK] $T" -ForegroundColor Green }
-function Write-Warn { param([string]$T) Write-Host "   [!]  $T" -ForegroundColor Yellow }
-function Write-Fail { param([string]$T) Write-Host "   [X]  $T" -ForegroundColor Red }
-function Write-Info { param([string]$T) Write-Host "   $T" -ForegroundColor DarkGray }
+function Write-Ok   { param([string]$T) Write-Host "   [OK] $(T $T)" -ForegroundColor Green }
+function Write-Warn { param([string]$T) Write-Host "   [!]  $(T $T)" -ForegroundColor Yellow }
+function Write-Fail { param([string]$T) Write-Host "   [X]  $(T $T)" -ForegroundColor Red }
+function Write-Info { param([string]$T) Write-Host "   $(T $T)" -ForegroundColor DarkGray }
 
 function Write-MenuItem {
     param([string]$Tecla, [string]$Texto, [string]$Color = 'White')
     Write-Host ('   [{0}] ' -f $Tecla) -ForegroundColor Cyan -NoNewline
-    Write-Host $Texto -ForegroundColor $Color
+    Write-Host (T $Texto) -ForegroundColor $Color
+}
+
+function Read-GonixInput {
+    param([string]$Prompt)
+    return (Read-Host (T $Prompt))
 }
 
 function Confirm-Gonix {
     param([string]$Pregunta)
-    $r = Read-Host "   $Pregunta (s/n)"
-    return ($r -match '^(s|si|sí|y|yes)$')
+    $respuesta = switch ($script:GonixLanguageCode) {
+        'en-US' { '(y/n)' }
+        default { '(s/n)' }
+    }
+    $r = [string](Read-GonixInput "   $(T $Pregunta) $respuesta")
+    $r = $r.Trim()
+    return ($r -match '^(s|si|sí|sì|y|yes|sim|oui|o|ja|j|是|हाँ|हां)$')
 }
 
-function Wait-Enter { [void](Read-Host '   Enter para continuar') }
+function Wait-Enter { [void](Read-GonixInput '   Enter para continuar') }
 
 # Convierte "1,3,5-7" en índices base 0 válidos (sin repetir, dentro de 1..Max)
 function ConvertTo-Indices {
@@ -202,4 +393,11 @@ function Get-ActiveSchemeGuid {
     $out = (& powercfg.exe /getactivescheme) -join ' '
     if ($out -match '([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})') { return $Matches[1] }
     throw 'No se pudo leer el plan de energía activo.'
+}
+
+function Get-PowerSchemeGuids {
+    $salida = @(& powercfg.exe /list 2>&1)
+    if ($LASTEXITCODE -ne 0) { throw "powercfg devolvió el código $LASTEXITCODE al listar los planes." }
+    return @([regex]::Matches(($salida -join "`n"), '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') |
+        ForEach-Object { $_.Value } | Select-Object -Unique)
 }

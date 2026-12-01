@@ -25,6 +25,7 @@
 
 - [Apoyar Gonix](#apoyar-gonix)
 - [Instalación](#instalación)
+- [Idiomas](#idiomas)
 - [Qué podés hacer](#qué-podés-hacer)
 - [Perfiles](#perfiles)
 - [Cómo funciona "Deshacer"](#cómo-funciona-deshacer)
@@ -50,13 +51,15 @@ También podés encontrar el botón **Sponsor** en GitHub.
 
 ### Opción 1: una línea (sin instalar nada)
 
-Abrí **PowerShell como administrador** y pegá:
+Abrí **PowerShell** y pegá:
 
 ```powershell
 irm https://ggonn-arg.github.io/gonix/win.txt | iex
 ```
 
-La URL es pública y gratuita. Después de subir estos cambios a `main`, en GitHub abrí **Settings → Pages** y elegí **GitHub Actions** como fuente. Cuando termine el workflow **Publish Gonix PowerShell launcher**, el comando queda disponible. Si el primer intento falló antes de configurar Pages, podés volver a ejecutarlo desde **Actions → Publish Gonix PowerShell launcher → Run workflow**. Cada cambio posterior de `Lanzador.ps1` en `main` se publica automáticamente. El lanzador consulta el SHA actual de `main` y descarga el ZIP de ese commit.
+La URL es pública y gratuita. Después de subir estos cambios a `main`, en GitHub abrí **Settings → Pages** y elegí **GitHub Actions** como fuente. Cuando termine el workflow **Publish Gonix PowerShell launcher**, el comando queda disponible. Si el primer intento falló antes de configurar Pages, podés volver a ejecutarlo desde **Actions → Publish Gonix PowerShell launcher → Run workflow**. Cada cambio posterior de `Lanzador.ps1` en `main` se publica automáticamente. El lanzador solicita elevación a administrador y descarga `gonix.zip` junto con `gonix.zip.sha256` del último Release; verifica el SHA-256 antes de extraerlo. Usa TLS 1.2 para las conexiones HTTPS.
+
+Los Releases se generan al publicar un tag semántico `vMAJOR.MINOR.PATCH[-prerelease]` (por ejemplo, `v1.0.1`). El workflow ejecuta Pester y PSScriptAnalyzer, toma esa versión para el archivo `VERSION` del paquete y publica ambos archivos. El lanzador no usa el ZIP de `main` como alternativa: si no hay un Release con los dos archivos, se detiene y muestra el motivo.
 
 Como alternativa mientras Pages se publica, podés obtener el lanzador directamente desde la API de GitHub:
 
@@ -79,16 +82,23 @@ Podés descargar el ZIP desde GitHub, revisar los scripts y después ejecutar `G
 
 ---
 
+## Idiomas
+
+Gonix ofrece español latinoamericano e inglés. Al iniciar, detecta el idioma de Windows: si no es español, usa inglés. También podés cambiar el idioma desde el menú principal con **L → Cambiar idioma**. La preferencia manual queda guardada en `%APPDATA%\Gonix\settings.json`.
+
+---
+
 ## Qué podés hacer
 
 | Menú | Para qué sirve |
 |---|---|
-| **Aplicar un perfil** | Aplica un conjunto de ajustes con un solo paso (Recomendado, Gaming, Oficina, Notebook, Privacidad total). Antes de aplicar te muestra la lista. |
-| **Elegir ajustes manualmente** | 40 ajustes en 4 categorías: Privacidad, Sistema, Rendimiento y Zona de peligro. Cada uno muestra si ya está aplicado y su nivel de riesgo. |
-| **Ver recomendaciones para juegos** | Recomienda qué probar según la GPU y la configuración actual, explicando el motivo y los riesgos; no aplica cambios ni mide FPS. |
+| **Aplicar un perfil** | Aplica un conjunto de ajustes con un solo paso (Recomendado, Gaming, Gaming avanzado, Oficina, Notebook, Privacidad total). Antes de aplicar te muestra la lista. |
+| **Elegir ajustes manualmente** | 46 ajustes en 4 categorías: Privacidad, Sistema, Rendimiento y Zona de peligro. Cada uno muestra si ya está aplicado y su nivel de riesgo. |
+| **Ver recomendaciones para juegos** | Revisa Modo Juego, captura, HAGS, pantallas, memoria y fechas de drivers; en notebooks con varias GPU permite guardar una preferencia de alto rendimiento por juego. No mide FPS. |
 | **Apps preinstaladas** | Desinstala 17 apps de Windows que quizás no uses (Skype, Noticias, Clipchamp, etc.). |
-| **Administrar aplicaciones** | Instala 55 programas, lista las aplicaciones instaladas, busca y actualiza apps con WinGet, refresca sus fuentes y ofrece ayuda para recuperar App Installer. También administra de forma reversible el inicio de sesión de tu usuario (Registro Run y carpeta Inicio); no desinstala esas apps. |
+| **Administrar aplicaciones** | Instala 55 programas, lista las aplicaciones instaladas, busca y actualiza apps con WinGet, refresca sus fuentes y ofrece ayuda para recuperar App Installer. También administra reversiblemente Run del usuario/equipo, la carpeta Inicio del usuario y tareas ajenas a Windows que se activan al iniciar o iniciar sesión. |
 | **Ver historial y deshacer cambios** | Revierte los cambios de cualquier operación anterior. |
+| **Detectar ajustes revertidos** | Compara el historial con el estado actual y ofrece reaplicar solo los ajustes seleccionados, después de confirmarlos. |
 | **Configurar actualizaciones de Windows** | Pausa las actualizaciones por 7, 14 o 35 días, o las reanuda. |
 | **Limpiar y reparar Windows** | Temporales y papelera, SFC, DISM, reparación de red y de Windows Update; también permite administrar algunas funciones opcionales de Windows cuando el equipo las admite. |
 | **Crear un punto de restauración** | Crea un punto de restauración de Windows antes de cambiar nada. |
@@ -116,14 +126,26 @@ Podés descargar el ZIP desde GitHub, revisar los scripts y después ejecutar `G
 | Perfil | Pensado para | Qué hace |
 |---|---|---|
 | **Recomendado** | Cualquier PC | Menos anuncios y rastreo, extensiones de archivo visibles. Solo riesgo bajo. |
-| **Gaming** | Jugar | Reúne ajustes de FPS, latencia, controles y energía; incluye opciones avanzadas que requieren confirmación explícita. |
-| **Oficina** | Trabajar | Privacidad y limpieza sin tocar rendimiento ni energía. |
-| **Notebook** | Más batería | Privacidad y menos procesos de fondo. No toca hibernación ni planes de energía. |
+| **Gaming** | Jugar | Incluye la base Recomendado y ajustes de juego de riesgo bajo o medio. |
+| **Gaming avanzado** | Usuarios con experiencia | Agrega cambios de energía y Core Parking de riesgo alto; requiere confirmación explícita y ofrece un punto de restauración. Se omiten los ajustes de energía y Core Parking en notebooks y Ryzen X3D de dos CCD. |
+| **Oficina** | Trabajar | Incluye la base Recomendado y suma ajustes de historial de actividad y procesos de inicio. |
+| **Notebook** | Portátiles | Incluye la base Recomendado y limita algunas apps en segundo plano sin desactivar hibernación ni forzar planes de alto consumo. |
 | **Privacidad total** | Máxima privacidad | Todos los tweaks de privacidad, incluidos ubicación y muestras de Defender. Algunas funciones online dejan de funcionar. |
 
-El perfil Gaming no promete una cantidad fija de FPS: el resultado depende del hardware, los controladores, las temperaturas y cada juego. Incluye opciones de efecto variable y alto consumo/calor; Gonix pide escribir `ACEPTO` y ofrece crear un punto de restauración antes de aplicarlas. La Game Bar sigue disponible, aunque se desactiva la grabación en segundo plano.
+El perfil Gaming no promete una cantidad fija de FPS: el resultado depende del hardware, los controladores, las temperaturas y cada juego. El perfil avanzado incluye opciones de efecto variable y alto consumo/calor; Gonix pide escribir `ACEPTO` y ofrece crear un punto de restauración antes de aplicarlas. La Game Bar sigue disponible, aunque se desactiva la grabación en segundo plano.
 
-El **Asistente Gaming** evita repetir la información del encabezado y se centra en recomendaciones concretas. Indica por qué probar cada ajuste, su riesgo y sus posibles desventajas. No cambia el equipo ni mide FPS; compará la misma escena antes y después y anotá FPS promedio y 1% lows.
+El **Asistente Gaming** evita repetir la información del encabezado y se centra en recomendaciones concretas. Revisa si la pantalla está usando una frecuencia inferior a la que reporta como compatible, detecta la cantidad de módulos de RAM y las fechas de drivers GPU cuando Windows las informa. Una fecha vieja es solo una invitación a verificarla con el fabricante: no se descargan ni instalan drivers. La detección no puede confirmar XMP/EXPO ni el modo de canales; verificá eso en UEFI y en la documentación del equipo. En notebooks con varias GPU, **G** permite seleccionar el ejecutable de un juego para guardar la preferencia de alto rendimiento de Windows; la selección se puede deshacer desde el historial y no garantiza que todos los drivers la respeten. Presioná **C** para copiar un diagnóstico básico; no incluye números de serie. Gonix no mide FPS; compará la misma escena antes y después y anotá FPS promedio y 1% lows.
+
+### Exportar e importar una configuración
+
+Desde PowerShell, ejecutá Gonix con `-ExportConfig` o `-ImportConfig`:
+
+```powershell
+.\Gonix.ps1 -ExportConfig .\gonix-config.json
+.\Gonix.ps1 -ImportConfig .\gonix-config.json
+```
+
+La exportación no sobrescribe un archivo existente. La importación valida el esquema y los IDs contra el catálogo, muestra lo que va a aplicar y pide confirmación; agrega los ajustes incluidos, pero no desactiva los que ya estén activos y no figuren en el archivo. Los ajustes de riesgo alto conservan sus confirmaciones habituales.
 
 Para comprobar un ajuste, usá el benchmark del juego con la misma escena y configuración antes y después de cambiar un solo tweak. Gonix no mide ni calcula FPS automáticamente.
 
@@ -156,9 +178,11 @@ Los tweaks que ya están aplicados se omiten solos.
 ### Limitaciones conocidas
 
 - Los cambios en `HKCU` se aplican al usuario que ejecuta Gonix. Si elevás con una cuenta de administrador distinta a la tuya, se aplican a *esa* cuenta.
+- Desactivar entradas de `HKLM\Run` afecta a todos los usuarios del equipo. El gestor solo ofrece tareas programadas con disparadores de inicio o inicio de sesión y excluye `\Microsoft\Windows`; cada operación se confirma y se guarda para deshacer.
 - Algunos ajustes requieren reiniciar o cerrar sesión. Gonix te avisa al terminar.
 - Windows puede revertir algunas políticas con actualizaciones grandes. Si pasa, volvé a aplicarlas.
 - En PCs administradas por una organización, las políticas de grupo pueden pisar estos cambios.
+- En Windows PowerShell clásico, una fuente de consola limitada puede mostrar algunos caracteres de forma incorrecta; Windows Terminal suele ofrecer mejor compatibilidad con UTF-8.
 
 ---
 
@@ -215,6 +239,7 @@ Todo el menú se genera desde los JSON, así que agregar un tweak es agregar un 
 - Si un cambio borrado debe poder restablecerse sin historial, definí también `restablecer` con su `valor` y `tipoValor`; opcionalmente, `validarExiste` puede exigir que exista un archivo antes de escribirlo.
 - Para acciones más complejas (servicios, planes de energía, DNS), usá `"tipo": "accion"` y agregá un manejador con `Apply`, `Undo` y, opcionalmente, `Test` en `lib\Core.ps1`.
 - Para sumarlo a un perfil, agregá su `id` en `profiles\<perfil>.json`.
+- Para que el tweak aparezca traducido, agregá su nombre y descripción por `id` en `locales\es-AR.json` y `locales\en-US.json`.
 
 Al iniciar, Gonix avisa si un perfil menciona un tweak que no existe.
 
@@ -233,6 +258,7 @@ Gonix/
 │   ├── Core.ps1         Motor de tweaks y acciones internas
 │   ├── Mantenimiento.ps1  Limpieza, reparación, Windows Update, apps
 │   └── UI.ps1           Menús
+├── locales/             Catálogos; actualmente solo español e inglés están habilitados
 ├── tweaks/              Tweaks (JSON), apps de winget y apps preinstaladas
 └── profiles/            Perfiles (JSON)
 ```
