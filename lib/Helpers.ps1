@@ -289,15 +289,12 @@ function Convert-JsObject {
 
 function Read-JsonArray {
     param([string]$Ruta)
-    $raw = Get-Content -LiteralPath $Ruta -Raw -Encoding UTF8
     try {
-        Add-Type -AssemblyName System.Web.Extensions -ErrorAction Stop
-        $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-        $serializer.MaxJsonLength = [int]::MaxValue
-        $value = $serializer.DeserializeObject($raw)
+        $raw = Get-Content -LiteralPath $Ruta -Raw -Encoding UTF8
+        $value = $raw | ConvertFrom-Json
         $result = New-Object System.Collections.Generic.List[object]
         foreach ($item in @($value)) {
-            $result.Add((Convert-JsObject $item))
+            $result.Add($item)
         }
         return $result.ToArray()
     }
