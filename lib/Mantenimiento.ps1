@@ -1,11 +1,3 @@
-﻿# ============================================================
-#  Mantenimiento.ps1 - Limpieza, reparación, Windows Update,
-#                      desinstalador de apps e instalador (winget)
-# ============================================================
-
-# ------------------------------------------------------------
-#  Limpieza de archivos temporales
-# ------------------------------------------------------------
 function Get-FolderSize {
     param([string]$Ruta)
     if (-not (Test-Path -LiteralPath $Ruta)) { return [int64]0 }
@@ -72,9 +64,6 @@ function Invoke-Cleanup {
     Write-Log ('LIMPIEZA: {0:N1} MB liberados' -f $liberado)
 }
 
-# ------------------------------------------------------------
-#  Reparación
-# ------------------------------------------------------------
 function Repair-NetworkSoft {
     Write-Info 'Limpiando caché DNS y renovando IP...'
     & ipconfig.exe /flushdns | Out-Null
@@ -361,9 +350,6 @@ function Show-MaintenanceMenu {
     }
 }
 
-# ------------------------------------------------------------
-#  Windows Update: pausa con fecha (la misma que usa Configuración)
-# ------------------------------------------------------------
 $script:WuKey = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
 $script:WuValores = 'PauseUpdatesStartTime', 'PauseUpdatesExpiryTime',
                     'PauseFeatureUpdatesStartTime', 'PauseFeatureUpdatesEndTime',
@@ -438,9 +424,6 @@ function Show-UpdateMenu {
     }
 }
 
-# ------------------------------------------------------------
-#  Apps preinstaladas (bloatware)
-# ------------------------------------------------------------
 function Remove-AppxCompleto {
     param([string]$Paquete)
     $quitado = $false
@@ -509,9 +492,6 @@ function Show-BloatwareMenu {
     }
 }
 
-# ------------------------------------------------------------
-#  Instalador de aplicaciones (winget)
-# ------------------------------------------------------------
 function Show-AppCategory {
     param($Cat)
     while ($true) {
