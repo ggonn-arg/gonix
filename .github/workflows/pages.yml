@@ -7,6 +7,7 @@ on:
     paths:
       - Lanzador.ps1
       - docs/index.html
+      - docs/sitemap.xml
       - .github/workflows/pages.yml
   workflow_dispatch:
 
