@@ -850,6 +850,33 @@ Describe 'Seguridad basica del proyecto' {
         Get-GonixVersion | Should -Match '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$'
     }
 
+    It 'genera el paquete portable de WinGet con sus archivos y hash correctos' {
+        $outputDirectory = Join-Path $env:GONIX_TEST_DATA_ROOT 'winget-package'
+        $launcherPath = Join-Path $env:GONIX_TEST_DATA_ROOT 'GonixLauncher.exe'
+        [System.IO.File]::WriteAllText($launcherPath, 'launcher-test')
+
+        $result = & (Join-Path $script:root 'packaging\Build-WinGetPackage.ps1') `
+            -RepositoryRoot $script:root `
+            -Version '1.0.1' `
+            -LauncherPath $launcherPath `
+            -OutputDirectory $outputDirectory
+
+        $manifest = Get-Content -LiteralPath $result.ManifestPath -Raw -Encoding ASCII
+        $manifest | Should -Match 'PackageIdentifier: Gonix\.Gonix'
+        $manifest | Should -Match 'PackageVersion: 1\.0\.1'
+        $manifest | Should -Match 'Publisher: Gonix \(ggonn-arg\)'
+        $manifest | Should -Match 'PortableCommandAlias: gonix'
+        $manifest | Should -Match "InstallerSha256: $($result.Sha256)"
+        (Get-FileHash -LiteralPath $result.ArchivePath -Algorithm SHA256).Hash.ToLowerInvariant() |
+            Should -Be $result.Sha256
+
+        $expanded = Join-Path $outputDirectory 'expanded'
+        Expand-Archive -LiteralPath $result.ArchivePath -DestinationPath $expanded
+        foreach ($item in @('GonixLauncher.exe', 'Gonix.ps1', 'lib\Helpers.ps1', 'tweaks\apps.json')) {
+            Test-Path -LiteralPath (Join-Path $expanded $item) | Should -BeTrue
+        }
+    }
+
     It 'limita la ACL de datos a Administradores y SYSTEM' {
         $script:capturedAcl = $null
         Mock Get-Acl { New-Object System.Security.AccessControl.DirectorySecurity }

@@ -38,6 +38,50 @@ jobs:
           $result = Invoke-Pester -Path ./Tests/Gonix.Tests.ps1 -PassThru -Output Detailed
           if ($result.FailedCount -gt 0) { exit 1 }
 
+      - name: Build and smoke-test WinGet launcher
+        shell: pwsh
+        run: |
+          $compiler = @(
+            (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe')
+            (Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe')
+          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $compiler) { throw 'No se encontró el compilador C# de .NET Framework.' }
+
+          if ($env:GITHUB_REF_NAME -notmatch '^v(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$') {
+            throw 'El tag debe usar versionado semántico: vMAJOR.MINOR.PATCH[-prerelease].'
+          }
+          $version = $Matches[1]
+          $versionInfo = Join-Path $env:RUNNER_TEMP 'GonixLauncher.AssemblyInfo.cs'
+          @"
+          using System.Reflection;
+          [assembly: AssemblyCompany("Gonix (ggonn-arg)")]
+          [assembly: AssemblyProduct("Gonix")]
+          [assembly: AssemblyTitle("Gonix Launcher")]
+          [assembly: AssemblyDescription("Portable launcher for Gonix")]
+          [assembly: AssemblyVersion("$version.0")]
+          [assembly: AssemblyFileVersion("$version.0")]
+          "@ | Set-Content -LiteralPath $versionInfo -Encoding ASCII
+
+          $launcher = Join-Path $env:RUNNER_TEMP 'GonixLauncher.exe'
+          & $compiler /nologo /target:exe /optimize+ "/out:$launcher" `
+            (Join-Path $env:GITHUB_WORKSPACE 'packaging\GonixLauncher.cs') $versionInfo
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar el lanzador (código $LASTEXITCODE)." }
+
+          $smoke = Join-Path $env:RUNNER_TEMP 'GonixLauncherSmoke'
+          New-Item -ItemType Directory -Path $smoke -Force | Out-Null
+          Copy-Item -LiteralPath $launcher -Destination (Join-Path $smoke 'GonixLauncher.exe')
+          $probeScript = Join-Path $smoke 'Gonix.ps1'
+          @'
+          param([string]$ProbePath)
+          Set-Content -LiteralPath $ProbePath -Value 'launcher-ok' -Encoding ASCII
+          '@ | Set-Content -LiteralPath $probeScript -Encoding ASCII
+          $probe = Join-Path $smoke 'probe output.txt'
+          & (Join-Path $smoke 'GonixLauncher.exe') $probe
+          if ($LASTEXITCODE -ne 0) { throw "La prueba del lanzador falló (código $LASTEXITCODE)." }
+          if ((Get-Content -LiteralPath $probe -Raw).Trim() -ne 'launcher-ok') {
+            throw 'El lanzador no transmitió correctamente el argumento con espacios.'
+          }
+
       - name: Create Gonix package
         shell: pwsh
         run: |
@@ -56,9 +100,27 @@ jobs:
           $hash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'gonix.zip.sha256') -Value "$hash  gonix.zip" -Encoding ASCII
 
+          if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)$') {
+            $releaseVersion = $Matches[1]
+            & (Join-Path $env:GITHUB_WORKSPACE 'packaging\Build-WinGetPackage.ps1') `
+              -RepositoryRoot $env:GITHUB_WORKSPACE `
+              -Version $releaseVersion `
+              -LauncherPath (Join-Path $env:RUNNER_TEMP 'GonixLauncher.exe') `
+              -OutputDirectory $env:GITHUB_WORKSPACE
+            if (-not $?) { throw 'No se pudo crear el paquete portable de WinGet.' }
+          }
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             gonix.zip
             gonix.zip.sha256
+
+      - name: Attach WinGet package and manifest
+        if: ${{ !contains(github.ref_name, '-') }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            gonix-winget.zip
+            Gonix.Gonix.yaml

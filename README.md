@@ -61,6 +61,8 @@ La URL es pública y gratuita. Después de subir estos cambios a `main`, en GitH
 
 Los Releases se generan al publicar un tag semántico `vMAJOR.MINOR.PATCH[-prerelease]` (por ejemplo, `v1.0.1`). El workflow ejecuta Pester y PSScriptAnalyzer, toma esa versión para el archivo `VERSION` del paquete y publica ambos archivos. El lanzador no usa el ZIP de `main` como alternativa: si no hay un Release con los dos archivos, se detiene y muestra el motivo.
 
+El workflow también prepara un paquete portable y un manifiesto para WinGet en las versiones estables. Que aparezcan en el catálogo oficial requiere enviar y obtener la aprobación de una solicitud al repositorio de paquetes de WinGet; hasta entonces, la instalación de una línea sigue siendo la opción publicada.
+
 Como alternativa mientras Pages se publica, podés obtener el lanzador directamente desde la API de GitHub:
 
 ```powershell
@@ -170,6 +172,7 @@ Los tweaks que ya están aplicados se omiten solos.
 ## Seguridad y transparencia
 
 - **Todo es visible.** Los tweaks están en archivos JSON legibles dentro de `tweaks\`. No hay binarios ni código ofuscado.
+- **Firma de código:** Gonix todavía no está firmado. Se está preparando una solicitud al programa gratuito de SignPath Foundation para proyectos de código abierto; requiere aprobación y, si se concede, el certificado identificará a la fundación como editor.
 - **No ejecuta comandos de internet** aparte de descargar el propio Gonix y usar winget cuando se lo pedís.
 - **Registro de actividad:** cada operación queda en `%ProgramData%\Gonix\gonix.log`.
 - **Qué cambia y qué no:** modifica claves del registro, servicios y planes de energía documentados. No instala drivers, no desactiva Windows Defender ni el firewall, y no toca BitLocker.
