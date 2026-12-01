@@ -13,12 +13,22 @@
   <meta property="og:description" content="Ajustes de Windows explicados, herramientas prácticas y control sobre cada cambio.">
   <meta property="og:url" content="https://ggonn-arg.github.io/gonix/">
   <title>Gonix | Optimizador de Windows 11 en PowerShell</title>
+  <script>
+    try {
+      const savedTheme = window.localStorage.getItem('gonix-theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') {
+        document.documentElement.dataset.theme = savedTheme;
+      }
+    } catch (error) {
+      console.error('No se pudo leer la preferencia de tema guardada.', error);
+    }
+  </script>
   <style>
     :root {
       color-scheme: light;
       font-family: "Segoe UI", Arial, sans-serif;
-      background: #f3f4ef;
-      color: #17231c;
+      background: var(--paper);
+      color: var(--ink);
       font-synthesis: none;
       text-rendering: optimizeLegibility;
       --ink: #17231c;
@@ -27,10 +37,25 @@
       --green: #2e6945;
       --lime: #c4e58a;
       --paper: #f3f4ef;
-      --white: #fff;
+      --panel: #f5f6f1;
+      --surface: #e5e9e1;
       --muted: #59665d;
       --line: #d7ddd4;
+      --hover: rgba(255, 255, 255, .55);
       --mono: Consolas, "Courier New", monospace;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --ink: #e3ebe3;
+      --forest: #183b2a;
+      --green: #b7d394;
+      --paper: #111813;
+      --panel: #1b251e;
+      --surface: #18221b;
+      --muted: #a9b5aa;
+      --line: #344137;
+      --hover: rgba(255, 255, 255, .045);
     }
 
     * { box-sizing: border-box; }
@@ -122,6 +147,11 @@
     .nav-links a:hover::after { transform: scaleX(1); }
     .nav-links a:hover { color: #fff; }
 
+    .nav-links .nav-support {
+      color: var(--lime);
+      font-weight: 700;
+    }
+
     .nav-links .nav-download {
       padding: .55rem .85rem;
       border: 1px solid #627d60;
@@ -132,6 +162,50 @@
     .nav-links .nav-download:hover {
       border-color: var(--lime);
       background: #203728;
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      gap: .55rem;
+      padding: .4rem .65rem;
+      border: 1px solid #536251;
+      background: transparent;
+      color: #e1e9dc;
+      cursor: pointer;
+      font: .78rem "Segoe UI", Arial, sans-serif;
+      transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--lime);
+      background: #203728;
+      color: #fff;
+    }
+
+    .theme-icon {
+      width: 15px;
+      height: 15px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.7;
+    }
+
+    .icon-sun { display: none; }
+    :root[data-theme="light"] .icon-moon { display: none; }
+    :root[data-theme="light"] .icon-sun { display: block; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
     }
 
     .hero {
@@ -151,6 +225,7 @@
       content: "";
       mask-image: linear-gradient(90deg, transparent, #000 60%);
       pointer-events: none;
+      animation: grid-drift 48s linear infinite;
     }
 
     .hero-inner {
@@ -228,11 +303,29 @@
     .button:hover { transform: translateY(-2px); }
 
     .button-primary {
+      position: relative;
+      overflow: hidden;
       background: var(--lime);
       color: #18251b;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, .16);
     }
 
     .button-primary:hover { background: #d4efaa; }
+
+    .button-primary::after {
+      position: absolute;
+      top: -40%;
+      bottom: -40%;
+      left: -65%;
+      width: 38%;
+      background: rgba(255, 255, 255, .28);
+      content: "";
+      pointer-events: none;
+      transform: skewX(-20deg);
+      transition: left 480ms ease;
+    }
+
+    .button-primary:hover::after { left: 130%; }
 
     .button-link {
       color: #e2e8de;
@@ -266,10 +359,16 @@
       position: relative;
       padding: 1.5rem;
       border-top: 3px solid var(--lime);
-      background: #f5f6f1;
+      background: var(--panel);
       color: var(--ink);
       box-shadow: 0 22px 60px rgba(0, 0, 0, .24);
       animation: rise-in 700ms 100ms ease-out both;
+      transition: transform 220ms ease, box-shadow 220ms ease, background-color 240ms ease, color 240ms ease;
+    }
+
+    .overview:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 28px 68px rgba(0, 0, 0, .3);
     }
 
     .overview-head, .overview-foot {
@@ -304,7 +403,7 @@
     .overview-row:hover { padding-left: .35rem; }
 
     .overview-number {
-      color: #668451;
+      color: var(--green);
       font: .78rem var(--mono);
     }
 
@@ -365,7 +464,7 @@
     .feature-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      border-top: 1px solid #cbd3c9;
+      border-top: 1px solid var(--line);
     }
 
     .feature {
@@ -373,21 +472,22 @@
       grid-template-columns: 2.5rem 1fr;
       gap: 1rem;
       padding: 1.5rem 1.25rem 1.5rem 0;
-      border-bottom: 1px solid #cbd3c9;
-      transition: background-color 180ms ease, padding-left 180ms ease;
+      border-bottom: 1px solid var(--line);
+      transition: background-color 180ms ease, padding-left 180ms ease, border-color 240ms ease;
     }
 
-    .feature:nth-child(odd) { border-right: 1px solid #cbd3c9; }
+    .feature:nth-child(odd) { border-right: 1px solid var(--line); }
     .feature:nth-child(even) { padding-left: 1.25rem; }
-    .feature:hover { background: rgba(255, 255, 255, .55); }
+    .feature:hover { background: var(--hover); }
     .feature:nth-child(even):hover { padding-left: 1.5rem; }
-    .feature-number { color: #63814f; font: .78rem var(--mono); }
+    .feature-number { color: var(--green); font: .78rem var(--mono); }
     .feature h3 { margin-bottom: .4rem; font-size: 1.05rem; }
     .feature p { max-width: 470px; margin-bottom: 0; color: var(--muted); font-size: .92rem; }
 
     .principles {
-      background: #e5e9e1;
-      border-block: 1px solid #d6ddd2;
+      background: var(--surface);
+      border-block: 1px solid var(--line);
+      transition: background-color 240ms ease, border-color 240ms ease;
     }
 
     .principles-layout {
@@ -413,11 +513,11 @@
     .principles-list li {
       position: relative;
       padding: 0 0 1rem 2.6rem;
-      color: #34443a;
+      color: var(--ink);
       counter-increment: principles;
     }
 
-    .principles-list li + li { padding-top: 1rem; border-top: 1px solid #cbd3c9; }
+    .principles-list li + li { padding-top: 1rem; border-top: 1px solid var(--line); }
 
     .principles-list li::before {
       position: absolute;
@@ -435,7 +535,7 @@
     }
 
     .install-copy > p:not(.section-kicker) { max-width: 500px; margin-top: 1rem; color: var(--muted); }
-    .requirements { margin-top: 1.6rem; color: #435147; font-size: .85rem; }
+    .requirements { margin-top: 1.6rem; color: var(--muted); font-size: .85rem; }
 
     .command-panel {
       padding: 1.25rem;
@@ -475,8 +575,10 @@
 
     .support {
       padding-block: 2.5rem;
-      background: #e5e9e1;
-      border-top: 1px solid #d6ddd2;
+      background: #183b2a;
+      border-top: 2px solid var(--lime);
+      color: #f2f6ef;
+      transition: background-color 240ms ease, border-color 240ms ease;
     }
 
     .support-inner {
@@ -487,10 +589,42 @@
       gap: 1rem 2rem;
     }
 
-    .support h2 { font-size: 1.3rem; letter-spacing: -.02em; }
-    .support p { margin: .35rem 0 0; color: var(--muted); font-size: .87rem; }
-    .support-links { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
-    .support-links a { color: var(--forest); font-size: .87rem; text-underline-offset: 4px; }
+    .support h2 { font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: -.035em; }
+    .support p { max-width: 620px; margin: .5rem 0 0; color: #c8d6c9; font-size: .9rem; }
+    .support-kicker { margin-bottom: .65rem; color: var(--lime); }
+    .support-kicker::before { background: var(--lime); }
+    .support-links { display: flex; flex-wrap: wrap; gap: .65rem; }
+    .support-links a {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      padding: .65rem 1rem;
+      border: 1px solid #68806a;
+      color: #f2f6ef;
+      font-size: .9rem;
+      font-weight: 650;
+      text-decoration: none;
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .support-links a:hover {
+      transform: translateY(-2px);
+      border-color: var(--lime);
+      background: #244a32;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, .16);
+    }
+
+    .support-links a:first-child {
+      border-color: var(--lime);
+      background: var(--lime);
+      color: #18251b;
+      font-weight: 750;
+    }
+
+    .support-links a:first-child:hover {
+      background: #d4efaa;
+      box-shadow: 0 8px 22px rgba(196, 229, 138, .2);
+    }
 
     .site-footer {
       padding-block: 1.5rem;
@@ -508,6 +642,10 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    @keyframes grid-drift {
+      to { background-position: 44px 44px; }
+    }
+
     @media (max-width: 800px) {
       .hero-inner { grid-template-columns: 1fr; gap: 2.5rem; padding-block: 4rem; }
       .hero-copy { max-width: 680px; }
@@ -521,10 +659,12 @@
       .container { width: min(100% - 2rem, 1120px); }
       .nav { min-height: 68px; gap: .75rem; }
       .brand-note { display: none; }
-      .nav-links { gap: .85rem; }
+      .nav-links { gap: .6rem; }
       .nav-links a { font-size: .78rem; }
-      .nav-links a:first-child { display: none; }
+      .nav-links a:nth-child(-n+2) { display: none; }
       .nav-links .nav-download { padding: .45rem .6rem; }
+      .theme-toggle { width: 38px; min-height: 36px; justify-content: center; padding: .4rem; }
+      .theme-label { display: none; }
       .hero-inner { min-height: auto; padding-block: 3.4rem; }
       h1 { font-size: clamp(2.55rem, 13vw, 3.7rem); }
       .hero-lead { font-size: 1rem; }
@@ -557,8 +697,15 @@
       <nav class="nav-links" aria-label="Navegación principal">
         <a href="#funciones">Funciones</a>
         <a href="#criterio">Seguridad</a>
+        <a class="nav-support" href="#apoyar">Apoyar</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-pressed="true" aria-label="Tema oscuro. Cambiar a modo claro">
+          <svg class="theme-icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z"></path></svg>
+          <svg class="theme-icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+          <span class="theme-label" id="theme-label">Oscuro</span>
+        </button>
         <a class="nav-download" href="#instalar">Instalar <span aria-hidden="true">↗</span></a>
       </nav>
+      <span class="sr-only" id="theme-status" aria-live="polite"></span>
     </div>
   </header>
 
@@ -682,9 +829,10 @@
       </div>
     </section>
 
-    <section class="support">
+    <section class="support" id="apoyar">
       <div class="container support-inner">
         <div>
+          <p class="support-kicker">Apoyo voluntario</p>
           <h2>¿Te resulta útil Gonix?</h2>
           <p>Podés apoyar el desarrollo de forma voluntaria. No desbloquea funciones ni es necesario para usar la aplicación.</p>
         </div>
@@ -703,5 +851,38 @@
       <p><a href="https://github.com/ggonn-arg/gonix">Código fuente en GitHub</a></p>
     </div>
   </footer>
+  <script>
+    const root = document.documentElement;
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeLabel = document.getElementById('theme-label');
+    const themeStatus = document.getElementById('theme-status');
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      root.dataset.theme = theme;
+      themeToggle.setAttribute('aria-pressed', String(isDark));
+      themeToggle.setAttribute('aria-label', isDark
+        ? 'Tema oscuro. Cambiar a modo claro'
+        : 'Tema claro. Cambiar a modo oscuro');
+      themeLabel.textContent = isDark ? 'Oscuro' : 'Claro';
+      themeStatus.textContent = `Tema ${isDark ? 'oscuro' : 'claro'} activado.`;
+      themeColor.setAttribute('content', isDark ? '#101913' : '#f3f4ef');
+    }
+
+    applyTheme(root.dataset.theme === 'light' ? 'light' : 'dark');
+
+    themeToggle.addEventListener('click', () => {
+      const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(nextTheme);
+
+      try {
+        window.localStorage.setItem('gonix-theme', nextTheme);
+      } catch (error) {
+        themeStatus.textContent = 'El tema cambió, pero no se pudo guardar la preferencia.';
+        console.error('No se pudo guardar la preferencia de tema.', error);
+      }
+    });
+  </script>
 </body>
 </html>
