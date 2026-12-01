@@ -992,6 +992,46 @@ Describe 'Seguridad basica del proyecto' {
         $mainMenu | Should -Match "'l' \{ Show-LanguageMenu \}"
     }
 
+    It 'despide al usuario actual por su nombre en español e inglés' {
+        $settingsPath = Get-GonixSettingsPath
+        $settingsExisted = Test-Path -LiteralPath $settingsPath
+        $previousSettings = if ($settingsExisted) { Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 } else { $null }
+        $previousLocale = $script:GonixLocale
+        $previousLanguage = $script:GonixLanguageCode
+        $script:goodbyeOutput = New-Object System.Collections.ArrayList
+        $userName = [Environment]::UserName
+        $languages = @(
+            [pscustomobject]@{ Code = 'es-AR'; Expected = ('   ' + [char]0xA1 + "Chau, $userName!") }
+            [pscustomobject]@{ Code = 'en-US'; Expected = "   Bye, $userName!" }
+        )
+        Mock Write-Banner {}
+        Mock Show-SystemInfo {}
+        Mock Write-MenuItem {}
+        Mock Read-GonixInput { '0' }
+        Mock Write-Host { [void]$script:goodbyeOutput.Add([string]$Object) }
+
+        try {
+            foreach ($language in $languages) {
+                Set-GonixLanguage -LanguageCode $language.Code
+                $script:goodbyeOutput.Clear()
+
+                Show-MainMenu
+
+                [string]$script:goodbyeOutput[$script:goodbyeOutput.Count - 1] | Should -Be $language.Expected
+            }
+        }
+        finally {
+            $script:GonixLocale = $previousLocale
+            $script:GonixLanguageCode = $previousLanguage
+            if ($settingsExisted) {
+                Set-Content -LiteralPath $settingsPath -Value $previousSettings -Encoding UTF8
+            }
+            else {
+                Remove-Item -LiteralPath $settingsPath -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+
     It 'muestra las especificaciones locales bajo el titulo del banner' {
         $infoAnterior = $script:InfoSistema
         $gpuAnterior = $script:InfoGPU

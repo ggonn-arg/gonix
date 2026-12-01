@@ -176,7 +176,7 @@ function Show-MainMenu {
             '9' { Show-RevertedTweaksMenu }
             'k' { Show-GonixSupport }
             'l' { Show-LanguageMenu }
-            '0' { Write-Host (T '   ¡Chau, Gon!') -ForegroundColor Cyan; return }
+            '0' { Write-Host (TF '   ¡Chau, {0}!' @([Environment]::UserName)) -ForegroundColor Cyan; return }
             default { Write-Warn 'Opción inválida.'; Start-Sleep 1 }
         }
     }
