@@ -8,6 +8,7 @@ on:
       - Lanzador.ps1
       - docs/index.html
       - docs/sitemap.xml
+      - docs/favicon.svg
       - .github/workflows/pages.yml
   workflow_dispatch:
 

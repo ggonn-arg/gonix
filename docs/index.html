@@ -6,6 +6,7 @@
   <meta name="google-site-verification" content="kxstQMWJAPJjQrCWa3L3jExdycDLS_PRyDK2rKG0teQ">
   <meta name="description" content="Gonix es un optimizador de Windows 11 en PowerShell: ajustes de privacidad y rendimiento, WinGet y mantenimiento. Gratis, de código abierto y con historial.">
   <meta name="theme-color" content="#101913">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="canonical" href="https://ggonn-arg.github.io/gonix/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_AR">
@@ -447,8 +448,6 @@
     }
 
     .overview:hover {
-      animation: none;
-      transform: translateY(-6px);
       border-color: rgba(196, 229, 138, .42);
       box-shadow: 0 36px 100px rgba(0, 0, 0, .46), 0 0 38px rgba(144, 199, 101, .09);
     }
@@ -762,6 +761,7 @@
 
     .command-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 1rem;
@@ -773,7 +773,53 @@
       text-transform: uppercase;
     }
 
-    .command-head span:last-child { color: var(--lime); }
+    .command-trust { color: var(--lime); }
+
+    .copy-command {
+      display: inline-flex;
+      min-height: 34px;
+      align-items: center;
+      justify-content: center;
+      gap: .45rem;
+      padding: .4rem .7rem;
+      border: 1px solid rgba(205, 225, 197, .2);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .04);
+      color: #eaf0e8;
+      cursor: pointer;
+      font: 650 .72rem "Segoe UI", Arial, sans-serif;
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: nowrap;
+      transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, transform 180ms ease;
+    }
+
+    .copy-command:hover {
+      transform: translateY(-1px);
+      border-color: rgba(196, 229, 138, .62);
+      background: rgba(196, 229, 138, .1);
+      color: #fff;
+    }
+
+    .copy-command[data-state="copied"] {
+      border-color: rgba(196, 229, 138, .65);
+      color: #d6f1ad;
+    }
+
+    .copy-command[data-state="error"] {
+      border-color: rgba(235, 143, 138, .65);
+      color: #ffc1bc;
+    }
+
+    .copy-icon {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.7;
+    }
 
     .command {
       overflow-x: auto;
@@ -1081,8 +1127,16 @@
         <p class="requirements">Windows 11 recomendado · Compatible con Windows 10, con algunos ajustes sin efecto.</p>
       </div>
       <div class="command-panel">
-        <div class="command-head"><span>PowerShell / instalación</span><span>GitHub · SHA-256</span></div>
-        <pre class="command"><code><span class="command-prompt">PS&gt;</span> irm https://ggonn-arg.github.io/gonix/win.txt | iex</code></pre>
+        <div class="command-head">
+          <span>PowerShell / instalación</span>
+          <span class="command-trust">GitHub · SHA-256</span>
+          <button class="copy-command" id="copy-command" type="button" aria-label="Copiar comando de instalación">
+            <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"></path></svg>
+            <span id="copy-command-label">Copiar comando</span>
+          </button>
+          <span class="sr-only" id="copy-command-status" aria-live="polite"></span>
+        </div>
+        <pre class="command"><code><span class="command-prompt" aria-hidden="true">PS&gt;</span> <span id="install-command">irm https://ggonn-arg.github.io/gonix/win.txt | iex</span></code></pre>
         <p class="command-note">Antes de ejecutarlo, podés <a href="./win.txt">revisar el lanzador</a> y el <a href="https://github.com/ggonn-arg/gonix">código fuente</a>.</p>
         <div class="actions actions-tight">
           <a class="button button-primary" href="https://github.com/ggonn-arg/gonix/releases/latest">Ver última versión <span aria-hidden="true">↗</span></a>
@@ -1119,6 +1173,11 @@
     const themeLabel = document.getElementById('theme-label');
     const themeStatus = document.getElementById('theme-status');
     const themeColor = document.querySelector('meta[name="theme-color"]');
+    const copyCommandButton = document.getElementById('copy-command');
+    const copyCommandLabel = document.getElementById('copy-command-label');
+    const copyCommandStatus = document.getElementById('copy-command-status');
+    const installCommand = document.getElementById('install-command');
+    let copyFeedbackTimeout;
 
     function applyTheme(theme) {
       const isDark = theme === 'dark';
@@ -1143,6 +1202,25 @@
       } catch (error) {
         themeStatus.textContent = 'El tema cambió, pero no se pudo guardar la preferencia.';
         console.error('No se pudo guardar la preferencia de tema.', error);
+      }
+    });
+
+    copyCommandButton.addEventListener('click', async () => {
+      try {
+        await window.navigator.clipboard.writeText(installCommand.textContent.trim());
+        copyCommandButton.dataset.state = 'copied';
+        copyCommandLabel.textContent = 'Copiado';
+        copyCommandStatus.textContent = 'Comando copiado al portapapeles.';
+        window.clearTimeout(copyFeedbackTimeout);
+        copyFeedbackTimeout = window.setTimeout(() => {
+          copyCommandButton.removeAttribute('data-state');
+          copyCommandLabel.textContent = 'Copiar comando';
+        }, 1800);
+      } catch (error) {
+        copyCommandButton.dataset.state = 'error';
+        copyCommandLabel.textContent = 'No se pudo copiar';
+        copyCommandStatus.textContent = 'No se pudo copiar. Seleccioná el comando y copialo manualmente.';
+        console.error('No se pudo copiar el comando de instalación.', error);
       }
     });
 
