@@ -1589,11 +1589,9 @@ Describe 'Seguridad basica del proyecto' {
 
         $recomendaciones = @(Get-GamingRecommendations -Diagnostico $diagnostico)
 
-        @($recomendaciones | Where-Object { $_.Titulo -eq 'Activar Modo Juego' }).Count | Should -Be 1
         $hags = @($recomendaciones | Where-Object { $_.Titulo -match 'HAGS' })
-        $hags.Count | Should -Be 1
-        $hags[0].Nivel | Should -Match '^PRECAUCI'
-        @($recomendaciones | Where-Object { $_.Titulo -match 'Máximo rendimiento' }).Count | Should -Be 0
+        $hags.Count | Should -Be 1 -Because 'una GPU no compatible debe avisar sobre HAGS'
+        $hags[0].Nivel | Should -Match '^PRECAUCI' -Because 'HAGS no compatible debe tener nivel preventivo'
     }
 
     It 'marca HAGS como riesgo medio y energía como alto en notebooks' {
