@@ -16,10 +16,11 @@ $payload = Join-Path $testRoot 'payload'
 $fixture = Join-Path $testRoot 'gonix.zip'
 $previousResult = $env:GONIX_CI_LAUNCHER_RESULT
 $env:GONIX_CI_LAUNCHER_RESULT = Join-Path $testRoot 'result.json'
+$expectedReleaseTag = $ReleaseTag
 $releaseApi = 'https://api.github.com/repos/ggonn-arg/gonix/releases/latest'
-$tagApi = "https://api.github.com/repos/ggonn-arg/gonix/releases/tags/$ReleaseTag"
-$releaseAssets = "https://github.com/ggonn-arg/gonix/releases/download/$ReleaseTag"
-$script:downloadDirectory = $null
+$tagApi = "https://api.github.com/repos/ggonn-arg/gonix/releases/tags/$expectedReleaseTag"
+$releaseAssets = "https://github.com/ggonn-arg/gonix/releases/download/$expectedReleaseTag"
+$download = @{ Directory = $null }
 
 # Substitute just the release metadata and byte transfer. The launcher creates and
 # deletes its real protected workspace, checks the hash and starts Windows PowerShell.
@@ -27,7 +28,7 @@ function Invoke-RestMethod {
     param([string]$Uri, [hashtable]$Headers)
     if ($Uri -cne $releaseApi -and $Uri -cne $tagApi) { throw "Unexpected release API URL: $Uri" }
     @{
-        tag_name = $ReleaseTag
+        tag_name = $expectedReleaseTag
         assets = foreach ($name in 'gonix.zip', 'gonix.zip.sha256') {
             @{ name = $name; browser_download_url = "$releaseAssets/$name" }
         }
@@ -37,7 +38,7 @@ function Invoke-RestMethod {
 function Invoke-WebRequest {
     param([string]$Uri, [string]$OutFile, [switch]$UseBasicParsing)
     if ($Uri -ceq "$releaseAssets/gonix.zip") {
-        $script:downloadDirectory = Split-Path -Parent $OutFile
+        $download.Directory = Split-Path -Parent $OutFile
         Copy-Item -LiteralPath $fixture -Destination $OutFile
     }
     elseif ($Uri -ceq "$releaseAssets/gonix.zip.sha256") {
@@ -81,7 +82,7 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
         Get-Content -LiteralPath $launcher -Raw -Encoding UTF8 | Invoke-Expression
     }
     if ($LASTEXITCODE -ne 0) { throw "Gonix returned exit code $LASTEXITCODE." }
-    if (-not $script:downloadDirectory -or (Test-Path -LiteralPath $script:downloadDirectory)) {
+    if (-not $download.Directory -or (Test-Path -LiteralPath $download.Directory)) {
         throw 'The launcher did not clean up its download workspace.'
     }
     $actual = Get-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Raw | ConvertFrom-Json
@@ -95,7 +96,7 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
             $detections = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object {
                 $_.InitialDetectionTime -ge $started -and
                 @($_.Resources | Where-Object {
-                    ([string]$_).IndexOf($script:downloadDirectory, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                    ([string]$_).IndexOf($download.Directory, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
                     ([string]$_).IndexOf($launcher, [StringComparison]::OrdinalIgnoreCase) -ge 0
                 }).Count -gt 0
             })
