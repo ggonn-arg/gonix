@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)]
     [string]$PackagePath,
     [Parameter(Mandatory)]
-    [string]$ReleaseTag
+    [string]$ExpectedReleaseTag
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +16,6 @@ $payload = Join-Path $testRoot 'payload'
 $fixture = Join-Path $testRoot 'gonix.zip'
 $previousResult = $env:GONIX_CI_LAUNCHER_RESULT
 $env:GONIX_CI_LAUNCHER_RESULT = Join-Path $testRoot 'result.json'
-$expectedReleaseTag = $ReleaseTag
 $releaseApi = 'https://api.github.com/repos/ggonn-arg/gonix/releases/latest'
 $tagApi = "https://api.github.com/repos/ggonn-arg/gonix/releases/tags/$expectedReleaseTag"
 $releaseAssets = "https://github.com/ggonn-arg/gonix/releases/download/$expectedReleaseTag"
@@ -67,6 +66,7 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
     Set-Content -LiteralPath "$fixture.sha256" -Value "$digest  gonix.zip" -Encoding ASCII
 
     $defenderState = 'unavailable'
+    $defender = $null
     try {
         $defender = Get-MpComputerStatus -ErrorAction Stop
         $defenderState = "antivirus=$($defender.AntivirusEnabled), real-time=$($defender.RealTimeProtectionEnabled)"
@@ -75,8 +75,8 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
     Write-Host "Microsoft Defender: $defenderState"
 
     $started = Get-Date
-    if ($ReleaseTag.Contains('-')) {
-        & $launcher -ReleaseTag $ReleaseTag
+    if ($ExpectedReleaseTag.Contains('-')) {
+        & $launcher -ReleaseTag $ExpectedReleaseTag
     }
     else {
         Get-Content -LiteralPath $launcher -Raw -Encoding UTF8 | Invoke-Expression
@@ -90,6 +90,22 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
     if (($actual.Id -join ',') -cne ($expected.tweaks -join ',')) {
         throw 'The launcher returned an unexpected preview.'
     }
+    $scanStatus = 'unavailable'
+    if ($defender -and $defender.AntivirusEnabled) {
+        $scanDirectory = Join-Path $testRoot 'defender-scan'
+        New-Item -ItemType Directory -Path $scanDirectory | Out-Null
+        Copy-Item -LiteralPath $launcher, $sourcePackage -Destination $scanDirectory
+        try {
+            Start-MpScan -ScanType CustomScan -ScanPath $scanDirectory -ErrorAction Stop
+            $scanStatus = 'completed'
+        }
+        catch { Write-Warning 'A Defender custom scan could not run on this runner.' }
+        if (@(Get-ChildItem -LiteralPath $scanDirectory -File).Count -ne 2) {
+            throw 'A file disappeared from the Defender scan folder.'
+        }
+    }
+    Write-Host "Microsoft Defender custom scan: $scanStatus"
+
     $defenderDetections = 'unavailable'
     if ($defenderState -ne 'unavailable') {
         try {
@@ -97,7 +113,8 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
                 $_.InitialDetectionTime -ge $started -and
                 @($_.Resources | Where-Object {
                     ([string]$_).IndexOf($download.Directory, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-                    ([string]$_).IndexOf($launcher, [StringComparison]::OrdinalIgnoreCase) -ge 0
+                    ([string]$_).IndexOf($launcher, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                    ([string]$_).IndexOf($testRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0
                 }).Count -gt 0
             })
             $defenderDetections = $detections.Count
@@ -109,11 +126,13 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
     }
 
     Write-Host 'Gonix launcher reached the packaged engine and returned the expected preview.'
+    Write-Host "Matching Defender detections: $defenderDetections"
     if ($env:GITHUB_STEP_SUMMARY) {
         @(
             '### Gonix launcher smoke test'
             '- The launcher started the packaged engine and previewed the recommended profile.'
             "- Microsoft Defender: $defenderState"
+            "- Defender custom scan: $scanStatus"
             "- Matching Defender detections: $defenderDetections"
         ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding UTF8
     }
