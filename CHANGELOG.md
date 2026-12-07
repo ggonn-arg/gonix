@@ -1,6 +1,6 @@
 # Cambios de Gonix
 
-## En desarrollo
+## 1.0.4
 
 - Procedencia verificable de los ZIP, inventarios CycloneDX, permisos acotados en GitHub Actions y descarga manual documentada.
 - El comando de instalación se ejecuta desde PowerShell abierto como administrador. El lanzador usa una carpeta temporal protegida, verifica el SHA-256 del paquete y admite la verificación de procedencia.

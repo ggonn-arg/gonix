@@ -14,7 +14,8 @@ Las versiones son hitos previstos. Cada hito requiere pruebas de aplicación, re
 - [ ] Auditar instalación, elevación, entradas JSON e importaciones.
 - [x] Generar y certificar un inventario CycloneDX por paquete.
 - [x] Preparar una ejecución manual y una rama `release-check/**` para verificar los ZIP y sus inventarios en GitHub Actions sin crear un release.
-- [ ] Ejecutar la verificación en GitHub y configurar la protección de `main` y de los tags de publicación.
+- [x] Verificar en GitHub Actions el arranque con un perfil simulado, los ZIP y sus certificaciones e inventarios. El análisis puntual de Defender registró cero detecciones asociadas.
+- [ ] Configurar la protección de `main` y de los tags de publicación.
 
 ## 1.1.0 · Estabilidad y recuperación
 

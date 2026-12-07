@@ -2,7 +2,7 @@
 
 **Optimizador de Windows 11 para la consola.** Aplica ajustes de privacidad y rendimiento, instala programas con winget y limpia el sistema, desde un menú simple. Cada cambio se guarda en un historial para que puedas deshacerlo.
 
-![Versión](https://img.shields.io/badge/versión-1.0.3-blue.svg)
+![Versión](https://img.shields.io/badge/versión-1.0.4-blue.svg)
 ![PowerShell](https://img.shields.io/badge/Windows%20PowerShell-5.1-blue.svg)
 ![Windows](https://img.shields.io/badge/Windows-11-0078D4.svg)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-green.svg)
