@@ -1,8 +1,17 @@
-#Requires -Version 5.1
-[CmdletBinding()]
+﻿#Requires -Version 5.1
+[CmdletBinding(DefaultParameterSetName = 'Import')]
 param(
-    [string]$ExportConfig,
-    [string]$ImportConfig
+    [Parameter(Mandatory, ParameterSetName = 'Export')][string]$ExportConfig,
+    [Parameter(ParameterSetName = 'Import')]
+    [Parameter(Mandatory, ParameterSetName = 'PreviewImport')]
+    [ValidateNotNullOrEmpty()][string]$ImportConfig,
+    [Parameter(ParameterSetName = 'Import')][switch]$NonInteractive,
+    [Parameter(Mandatory, ParameterSetName = 'PreviewProfile')][string]$Profile,
+    [Parameter(Mandatory, ParameterSetName = 'PreviewProfile')]
+    [Parameter(Mandatory, ParameterSetName = 'PreviewImport')][switch]$DryRun,
+    [Parameter(Mandatory, ParameterSetName = 'Diagnostics')][switch]$Diagnostics,
+    [Parameter(ParameterSetName = 'Diagnostics')][string]$Baseline,
+    [Parameter(Mandatory, ParameterSetName = 'Restore')][switch]$RestoreAll
 )
 
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -21,28 +30,45 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 #>
 
 # --- Requisitos: Windows PowerShell 5.1 + administrador ---------------------
-if ($ExportConfig -and $ImportConfig) {
-    Write-Error 'Usá -ExportConfig o -ImportConfig, no ambos.'
+$readOnly = $PSCmdlet.ParameterSetName -in @('PreviewImport', 'PreviewProfile', 'Diagnostics')
+if ($NonInteractive -and -not $ImportConfig) {
+    Write-Error '-NonInteractive requiere -ImportConfig.'
     exit 2
 }
+if (-not $readOnly) {
+    $esAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+               ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    if ($NonInteractive -and -not $esAdmin) {
+        Write-Error 'La importación no interactiva debe iniciarse con permisos de administrador.'
+        exit 1
+    }
+}
 
-$esAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-           ).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-
-if ($PSVersionTable.PSEdition -eq 'Core' -or -not $esAdmin) {
+if (-not $readOnly -and ($PSVersionTable.PSEdition -eq 'Core' -or -not $esAdmin)) {
     if (-not $esAdmin) { Write-Host '  Gonix necesita permisos de administrador. Relanzando...' -ForegroundColor Yellow }
-    $argumentos = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
-    if ($ExportConfig) { $argumentos += " -ExportConfig `"$ExportConfig`"" }
-    if ($ImportConfig) { $argumentos += " -ImportConfig `"$ImportConfig`"" }
     try {
-        if ($esAdmin) { Start-Process powershell.exe -ArgumentList $argumentos -Wait }
-        else          { Start-Process powershell.exe -ArgumentList $argumentos -Verb RunAs -Wait }
+        $argumentos = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+        if ($ExportConfig) {
+            $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ExportConfig)
+            $argumentos += " -ExportConfig `"$path`""
+        }
+        if ($ImportConfig) {
+            $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ImportConfig)
+            $argumentos += " -ImportConfig `"$path`""
+        }
+        if ($RestoreAll) { $argumentos += ' -RestoreAll' }
+        if ($NonInteractive) { $argumentos += ' -NonInteractive' }
+        $powershellExe = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+        $inicio = @{ FilePath = $powershellExe; ArgumentList = $argumentos; Wait = $true; PassThru = $true; ErrorAction = 'Stop' }
+        if (-not $esAdmin) { $inicio.Verb = 'RunAs' }
+        $proceso = Start-Process @inicio
+        exit $proceso.ExitCode
     }
     catch {
-        Write-Host '  [X] No se pudo abrir con permisos de administrador (cancelaste el aviso de UAC?).' -ForegroundColor Red
-        Read-Host '  Enter para salir' | Out-Null
+        Write-Host "  [X] No se pudo iniciar Gonix: $($_.Exception.Message)" -ForegroundColor Red
+        if (-not ($ExportConfig -or $ImportConfig)) { Read-Host '  Enter para salir' | Out-Null }
+        exit 1
     }
-    exit
 }
 
 # --- Carga de modulos -------------------------------------------------------
@@ -58,22 +84,54 @@ try { $Host.UI.RawUI.WindowTitle = 'Gonix' } catch {}
 . (Join-Path $PSScriptRoot 'lib\UI.ps1')
 
 # --- Arranque ---------------------------------------------------------------
+$instance = $null
+$ownsInstance = $false
 try {
+    if (-not $readOnly) {
+        $instance = [Threading.Mutex]::new($false, 'Global\Gonix.Interactive')
+        try { $ownsInstance = $instance.WaitOne(0) }
+        catch [Threading.AbandonedMutexException] { $ownsInstance = $true }
+        if (-not $ownsInstance) { throw 'Ya hay otra instancia de Gonix abierta.' }
+    }
     Initialize-Gonix
-    if ($ExportConfig) {
+    if ($PSCmdlet.ParameterSetName -eq 'Diagnostics') {
+        Get-GonixSystemReport -Baseline $Baseline | ConvertTo-Json -Depth 6
+    }
+    elseif ($readOnly) {
+        $ids = if ($ImportConfig) { (Read-GonixConfig -Path $ImportConfig).Tweaks }
+        else {
+            $selected = $script:Perfiles | Where-Object GonixId -eq $Profile | Select-Object -First 1
+            if (-not $selected) { throw "Perfil desconocido: '$Profile'." }
+            $selected.tweaks
+        }
+        ConvertTo-Json -InputObject @(Get-GonixTweakPlan -Ids $ids) -Depth 8
+    }
+    elseif ($ExportConfig) {
         $result = Export-GonixConfig -Path $ExportConfig
         Write-Ok (TF 'Configuración exportada: {0} ({1} ajustes).' @($result.Path, $result.Tweaks))
     }
+    elseif ($RestoreAll) {
+        if (-not (Confirm-Gonix '¿Revertir todos los cambios registrados por Gonix?')) { exit 1 }
+        $result = Undo-Lote -All
+        Write-Info ("Revertidos: {0} de {1} cambios registrados." -f $result.Ok, $result.Total)
+        if ($result.Fallos -gt 0) { exit 1 }
+    }
     elseif ($ImportConfig) {
-        [void](Invoke-GonixConfigImport -Path $ImportConfig)
+        if (-not (Invoke-GonixConfigImport -Path $ImportConfig -NonInteractive:$NonInteractive)) { exit 1 }
     }
     else {
         Show-MainMenu
     }
 }
 catch {
+    if ($readOnly) { Write-Error $_; exit 1 }
     Write-Fail (TF 'Error inesperado: {0}' @($_.Exception.Message))
-    Write-Log "FATAL: $($_.Exception.Message)"
-    if ($ExportConfig -or $ImportConfig) { exit 1 }
+    if ($ownsInstance) { Write-Log "FATAL: $($_.Exception.Message)" }
+    if (-not $ownsInstance) { exit 1 }
+    if ($ExportConfig -or $ImportConfig -or $RestoreAll) { exit 1 }
     Read-GonixInput '  Enter para salir' | Out-Null
+}
+finally {
+    if ($ownsInstance) { $instance.ReleaseMutex() }
+    if ($instance) { $instance.Dispose() }
 }

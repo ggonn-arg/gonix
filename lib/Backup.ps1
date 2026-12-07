@@ -9,60 +9,103 @@
 # ============================================================
 
 $script:LoteActual = $null
+$script:HistoryLock = $null
+$script:HistorySaveFailed = $false
 $script:Pendientes = New-Object System.Collections.ArrayList
 
 function Get-HistoryPath { Join-Path (Get-DataDir) 'historial.json' }
 
+function Invoke-WithHistoryLock {
+    param([scriptblock]$Operation)
+
+    if ($script:HistoryLock) {
+        & $Operation
+        return
+    }
+
+    $lockPath = (Get-HistoryPath) + '.lock'
+    if (Test-Path -LiteralPath $lockPath -ErrorAction Stop) {
+        if (-not (Test-GonixTrustedHistoryOwner -Path $lockPath)) { throw 'El archivo de bloqueo del historial no es seguro.' }
+    }
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $script:HistoryLock) {
+        try {
+            $script:HistoryLock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+        }
+        catch [IO.IOException] {
+            $code = $_.Exception.HResult -band 0xFFFF
+            if ($code -notin 32, 33 -or $timer.Elapsed.TotalSeconds -ge 10) { throw }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+    try { & $Operation }
+    finally {
+        $script:HistoryLock.Dispose()
+        $script:HistoryLock = $null
+    }
+}
+
 function Start-Lote {
+    if ($script:HistorySaveFailed -and $script:Pendientes.Count -gt 0) { Save-History }
     $script:LoteActual = [guid]::NewGuid().ToString('N')
     $script:Pendientes.Clear()
+    $script:HistorySaveFailed = $false
 }
 
 function Read-History {
     $p = Get-HistoryPath
-    if (-not (Test-Path -LiteralPath $p)) { return @() }
-    if (-not (Test-GonixTrustedHistoryOwner -Path $p)) {
-        Write-Warn (T 'Se ignoró el historial porque su propietario no es de confianza.')
-        return @()
-    }
     try {
-        $raw = Get-Content -LiteralPath $p -Raw -Encoding UTF8
+        $file = [IO.File]::Open($p, 'Open', 'Read', ([IO.FileShare]'ReadWrite, Delete'))
+    }
+    catch [IO.FileNotFoundException] { return @() }
+
+    try {
+        if (-not (Test-GonixTrustedHistoryOwner -Path $p)) {
+            Write-Warn (T 'Se ignoró el historial porque su propietario no es de confianza.')
+            return @()
+        }
+        $reader = New-Object IO.StreamReader($file, [Text.Encoding]::UTF8)
+        try { $raw = $reader.ReadToEnd() }
+        finally { $reader.Dispose() }
         if ([string]::IsNullOrWhiteSpace($raw)) { return @() }
-        $historial = $raw | ConvertFrom-Json
-        if ($historial -is [array]) {
-            foreach ($entrada in $historial) { Write-Output $entrada }
+
+        try {
+            $historial = $raw | ConvertFrom-Json -ErrorAction Stop
+            foreach ($entrada in @($historial)) { Write-Output $entrada }
         }
-        else {
-            Write-Output $historial
-        }
+        catch { throw "No se pudo leer el historial '$p'. Revisá el archivo antes de continuar. $($_.Exception.Message)" }
     }
-    catch {
-        try { Move-Item -LiteralPath $p -Destination ("$p.corrupto-" + (Get-Date -Format 'yyyyMMddHHmmss')) -Force } catch {}
-        Write-Warn 'El historial estaba dañado: se guardó una copia aparte y se empezó uno nuevo.'
-        return @()
-    }
+    finally { $file.Dispose() }
 }
 
 function Write-History {
     param($Lista)
-    $p = Get-HistoryPath
-    if ((Test-Path -LiteralPath $p) -and -not (Test-GonixTrustedHistoryOwner -Path $p)) {
-        throw (T 'No se puede reemplazar el historial porque su propietario no es de confianza.')
+
+    Invoke-WithHistoryLock {
+        $p = Get-HistoryPath
+        $existing = Test-Path -LiteralPath $p -ErrorAction Stop
+        if ($existing -and -not (Test-GonixTrustedHistoryOwner -Path $p)) {
+            throw (T 'No se puede reemplazar el historial porque su propietario no es de confianza.')
+        }
+
+        $arr = @($Lista | Where-Object { $_ })
+        if ($arr.Count -eq 0) {
+            if ($existing) { Remove-Item -LiteralPath $p -Force -ErrorAction Stop }
+            return
+        }
+
+        $json = ConvertTo-Json -InputObject $arr -Depth 8
+        $tmp = "$p.$([guid]::NewGuid().ToString('N')).tmp"
+        try {
+            Set-Content -LiteralPath $tmp -Value $json -Encoding UTF8 -ErrorAction Stop
+            if (-not $script:GonixTestDataRoot) { Set-GonixProtectedAcl -Path $tmp }
+            if ($existing) { [IO.File]::Replace($tmp, $p, [NullString]::Value) }
+            else { [IO.File]::Move($tmp, $p) }
+        }
+        finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     }
-    $arr = @($Lista | Where-Object { $_ })
-    if ($arr.Count -eq 0) {
-        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
-        return
-    }
-    $json = ConvertTo-Json -InputObject $arr -Depth 8
-    $tmp = "$p.tmp"
-    Set-Content -LiteralPath $tmp -Value $json -Encoding UTF8
-    [System.IO.File]::Copy($tmp, $p, $true)
-    if (-not $env:GONIX_TEST_DATA_ROOT) { Set-GonixProtectedAcl -Path $p }
-    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
 }
 
-# Acumula en memoria; Save-History lo escribe a disco de una sola vez
 function Add-History {
     param([hashtable]$Datos)
     $entrada = [ordered]@{
@@ -75,9 +118,39 @@ function Add-History {
 
 function Save-History {
     if ($script:Pendientes.Count -eq 0) { return }
-    $todas = @(Read-History) + @($script:Pendientes.ToArray())
-    Write-History -Lista $todas
-    $script:Pendientes.Clear()
+    try {
+        Invoke-WithHistoryLock {
+            $todas = @(Read-History) + @($script:Pendientes.ToArray())
+            Write-History -Lista $todas
+            $script:Pendientes.Clear()
+            $script:HistorySaveFailed = $false
+        }
+    }
+    catch {
+        $script:HistorySaveFailed = $true
+        throw
+    }
+}
+
+function Save-HistoryOrRollback {
+    try { Save-History }
+    catch {
+        $saveError = $_.Exception.Message
+        $failed = New-Object System.Collections.Generic.List[string]
+        for ($i = $script:Pendientes.Count - 1; $i -ge 0; $i--) {
+            try {
+                Invoke-HistoryUndoEntry -Entrada $script:Pendientes[$i]
+                $script:Pendientes.RemoveAt($i)
+            }
+            catch {
+                $failed.Add("$($script:Pendientes[$i].TweakId): $($_.Exception.Message)")
+            }
+        }
+        if ($failed.Count -gt 0) {
+            throw "No se pudo guardar el historial ($saveError). Falló la reversión de: $($failed -join '; '). Las entradas pendientes se volverán a intentar al iniciar otro lote en esta sesión."
+        }
+        throw "No se pudo guardar el historial ($saveError). Se revirtieron los cambios registrados en este lote."
+    }
 }
 
 # Lotes del historial, del más nuevo al más viejo
@@ -182,7 +255,7 @@ function Test-HistoryEntryMatchesCatalog {
                 $tweakId -cne (Get-StartupItemId -Fuente 'registro' -Identidad "$ruta|$nombreValor")) {
                 throw "La entrada Run del historial '$tweakId' no es válida."
             }
-            if (-not $env:GONIX_TEST_DATA_ROOT -and
+            if (-not $script:GonixTestDataRoot -and
                 $ruta -notin @(
                     'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
                     'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'
@@ -200,8 +273,8 @@ function Test-HistoryEntryMatchesCatalog {
                 $deshabilitado -ine "$original.gonix-disabled") {
                 throw "El archivo de inicio del historial '$tweakId' no es válido."
             }
-            if ($env:GONIX_TEST_DATA_ROOT) {
-                $raizPermitida = [IO.Path]::GetFullPath($env:GONIX_TEST_DATA_ROOT).TrimEnd('\') + '\'
+            if ($script:GonixTestDataRoot) {
+                $raizPermitida = [IO.Path]::GetFullPath($script:GonixTestDataRoot).TrimEnd('\') + '\'
             } else {
                 $raizPermitida = [IO.Path]::GetFullPath([Environment]::GetFolderPath('Startup')).TrimEnd('\') + '\'
             }
@@ -253,6 +326,12 @@ function Invoke-HistoryUndoEntry {
             }
             else {
                 Remove-RegValue -Ruta $Entrada.Ruta -Nombre $Entrada.Nombre
+            }
+            $restored = Get-RegState -Ruta $Entrada.Ruta -Nombre $Entrada.Nombre -Strict
+            if ($restored.Existe -ne $Entrada.Existia -or ($restored.Existe -and (
+                $restored.Tipo -ne $Entrada.TipoValor -or
+                -not (Test-RegValueEqual -Actual $restored.Valor -Deseado $Entrada.ValorAnterior -Tipo $Entrada.TipoValor)))) {
+                throw 'El registro no confirmó la reversión.'
             }
         }
         'accion' {
@@ -313,73 +392,91 @@ function Invoke-HistoryUndoEntry {
 function Undo-Tweak {
     param([string]$TweakId)
 
-    $todas = @(Read-History)
-    $ultimoCandidato = $null
-    foreach ($entrada in $todas) {
-        if ($entrada.TweakId -eq $TweakId) { $ultimoCandidato = $entrada }
-    }
-    if (-not $ultimoCandidato) {
-        return [pscustomobject]@{ Ok = 0; Fallos = 0; Total = 0 }
+    Invoke-WithHistoryLock {
+        $todas = @(Read-History)
+        $ultimoCandidato = $null
+        foreach ($entrada in $todas) {
+            if ($entrada.TweakId -eq $TweakId) { $ultimoCandidato = $entrada }
+        }
+        if (-not $ultimoCandidato) {
+            return [pscustomobject]@{ Ok = 0; Fallos = 0; Total = 0 }
+        }
+
+        $lote = [string]$ultimoCandidato.Lote
+        $indices = New-Object System.Collections.Generic.List[int]
+        for ($i = 0; $i -lt $todas.Count; $i++) {
+            if ($todas[$i].TweakId -eq $TweakId -and [string]$todas[$i].Lote -eq $lote) {
+                $indices.Add($i)
+            }
+        }
+
+        $revertidos = @{}
+        $fallos = 0
+        for ($i = $indices.Count - 1; $i -ge 0; $i--) {
+            $indice = $indices[$i]
+            $entrada = $todas[$indice]
+            try {
+                Invoke-HistoryUndoEntry -Entrada $entrada
+                $revertidos[$indice] = $true
+            }
+            catch {
+                $fallos++
+                Write-Fail (TF "No se pudo desactivar '{0}': {1}" @($TweakId, $_.Exception.Message))
+                Write-Log ('TOGGLE FALLO {0}: {1}' -f $TweakId, $_.Exception.Message)
+            }
+        }
+
+        $resto = @()
+        for ($i = 0; $i -lt $todas.Count; $i++) {
+            if (-not $revertidos.ContainsKey($i)) { $resto += $todas[$i] }
+        }
+        Write-History -Lista $resto
+        $ok = $indices.Count - $fallos
+        Write-Log "TOGGLE $TweakId : $ok ok, $fallos con error"
+        return [pscustomobject]@{ Ok = $ok; Fallos = $fallos; Total = $indices.Count }
     }
 
-    $lote = [string]$ultimoCandidato.Lote
-    $indices = New-Object System.Collections.Generic.List[int]
-    for ($i = 0; $i -lt $todas.Count; $i++) {
-        if ($todas[$i].TweakId -eq $TweakId -and [string]$todas[$i].Lote -eq $lote) {
-            $indices.Add($i)
-        }
-    }
-
-    $revertidos = @{}
-    $fallos = 0
-    for ($i = $indices.Count - 1; $i -ge 0; $i--) {
-        $indice = $indices[$i]
-        $entrada = $todas[$indice]
-        try {
-            Invoke-HistoryUndoEntry -Entrada $entrada
-            $revertidos[$indice] = $true
-        }
-        catch {
-            $fallos++
-            Write-Fail (TF "No se pudo desactivar '{0}': {1}" @($TweakId, $_.Exception.Message))
-            Write-Log ('TOGGLE FALLO {0}: {1}' -f $TweakId, $_.Exception.Message)
-        }
-    }
-
-    $resto = @()
-    for ($i = 0; $i -lt $todas.Count; $i++) {
-        if (-not $revertidos.ContainsKey($i)) { $resto += $todas[$i] }
-    }
-    Write-History -Lista $resto
-    $ok = $indices.Count - $fallos
-    Write-Log "TOGGLE $TweakId : $ok ok, $fallos con error"
-    return [pscustomobject]@{ Ok = $ok; Fallos = $fallos; Total = $indices.Count }
 }
 
 function Undo-Lote {
-    param([string]$Lote)
-    $todas = @(Read-History)
-    $del = @($todas | Where-Object { $_.Lote -eq $Lote })
-    $fallidas = New-Object System.Collections.ArrayList
-    $ok = 0
+    [CmdletBinding(DefaultParameterSetName = 'Batch')]
+    param(
+        [Parameter(Mandatory, ParameterSetName = 'Batch')][string]$Lote,
+        [Parameter(Mandatory, ParameterSetName = 'All')][switch]$All
+    )
 
-    for ($i = $del.Count - 1; $i -ge 0; $i--) {
-        $e = $del[$i]
-        try {
-            Invoke-HistoryUndoEntry -Entrada $e
-            $ok++
+    Invoke-WithHistoryLock {
+        $todas = @(Read-History)
+        $resto = New-Object System.Collections.Generic.List[object]
+        $ok = 0
+        $fallos = 0
+
+        for ($i = $todas.Count - 1; $i -ge 0; $i--) {
+            $entrada = $todas[$i]
+            if ((-not $All -and $entrada.Lote -ne $Lote) -or ($All -and $fallos -gt 0)) {
+                $resto.Add($entrada)
+                continue
+            }
+            try {
+                Invoke-HistoryUndoEntry -Entrada $entrada
+                $ok++
+            }
+            catch {
+                $resto.Add($entrada)
+                $fallos++
+                Write-Fail (TF "No se pudo revertir '{0}': {1}" @($entrada.TweakId, $_.Exception.Message))
+                Write-Log "UNDO FALLO $($entrada.TweakId): $($_.Exception.Message)"
+            }
         }
-        catch {
-            [void]$fallidas.Add($e)
-            Write-Fail (TF "No se pudo revertir '{0}': {1}" @($e.TweakId, $_.Exception.Message))
-            Write-Log "UNDO FALLO $($e.TweakId): $($_.Exception.Message)"
+
+        if ($ok -gt 0) {
+            $resto.Reverse()
+            Write-History -Lista $resto
         }
+        Write-Log "UNDO lote $Lote : $ok ok, $fallos con error"
+        $total = if ($All) { $todas.Count } else { $ok + $fallos }
+        return [pscustomobject]@{ Ok = $ok; Fallos = $fallos; Total = $total }
     }
-
-    $resto = @($todas | Where-Object { $_.Lote -ne $Lote })
-    Write-History -Lista (@($resto) + @($fallidas.ToArray()))
-    Write-Log "UNDO lote $Lote : $ok ok, $($fallidas.Count) con error"
-    return [pscustomobject]@{ Ok = $ok; Fallos = $fallidas.Count; Total = $del.Count }
 }
 
 # ---------- Punto de restauración ----------
@@ -387,12 +484,19 @@ function New-GonixRestorePoint {
     Write-Info 'Creando punto de restauración (puede tardar unos segundos)...'
     for ($intento = 1; $intento -le 2; $intento++) {
         try {
-            Checkpoint-Computer -Description 'Gonix - antes de aplicar cambios' `
+            $description = 'Gonix - ' + [guid]::NewGuid().ToString('N')
+            Checkpoint-Computer -Description $description `
                 -RestorePointType MODIFY_SETTINGS `
                 -WarningVariable aviso -WarningAction SilentlyContinue -ErrorAction Stop
             if ($aviso) {
                 Write-Warn (TF 'No se creó: {0}' @($aviso -join ' '))
                 Write-Info '(Windows permite un punto de restauración cada 24 horas.)'
+                return $false
+            }
+            $checkpoint = Get-ComputerRestorePoint -ErrorAction Stop |
+                Where-Object Description -eq $description | Select-Object -First 1
+            if (-not $checkpoint) {
+                Write-Warn 'Windows no confirmó la creación del punto de restauración.'
                 return $false
             }
             Write-Ok 'Punto de restauración creado.'

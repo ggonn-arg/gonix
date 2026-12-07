@@ -64,45 +64,94 @@ function Invoke-Cleanup {
     Write-Log ('LIMPIEZA: {0:N1} MB liberados' -f $liberado)
 }
 
+function Invoke-GonixNetworkCommand {
+    param([string]$Executable, [string[]]$Arguments)
+
+    & $Executable @Arguments | Out-Null
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        $message = "$Executable $($Arguments -join ' ') (código $code)"
+        Write-Log "RED FALLO: $message"
+        throw $message
+    }
+}
+
 function Repair-NetworkSoft {
     Write-Info 'Limpiando caché DNS y renovando IP...'
-    & ipconfig.exe /flushdns | Out-Null
-    & ipconfig.exe /registerdns | Out-Null
-    & ipconfig.exe /release | Out-Null
-    & ipconfig.exe /renew | Out-Null
-    Write-Ok 'Listo. Si seguís sin conexión, probá el reinicio completo de red.'
+    try {
+        Invoke-GonixNetworkCommand ipconfig.exe @('/flushdns')
+        Invoke-GonixNetworkCommand ipconfig.exe @('/registerdns')
+        Invoke-GonixNetworkCommand ipconfig.exe @('/release')
+        Invoke-GonixNetworkCommand ipconfig.exe @('/renew')
+        Write-Ok 'Listo. Si seguís sin conexión, probá el reinicio completo de red.'
+    }
+    catch { Write-Fail $_.Exception.Message }
 }
 
 function Repair-NetworkFull {
     Write-Warn 'Esto reinicia Winsock y la pila TCP/IP. BORRA las IP estáticas configuradas'
     Write-Warn 'y puede requerir reconfigurar VPNs. Hace falta reiniciar después.'
     if (-not (Confirm-Gonix '¿Continuar?')) { Write-Warn 'Cancelado.'; return }
-    & netsh.exe winsock reset | Out-Null
-    & netsh.exe int ip reset | Out-Null
-    & ipconfig.exe /flushdns | Out-Null
-    Write-Ok 'Red reiniciada. Reiniciá la PC.'
-    Write-Log 'RED: reset completo de Winsock/TCP-IP'
+    try {
+        Invoke-GonixNetworkCommand netsh.exe @('winsock', 'reset')
+        Invoke-GonixNetworkCommand netsh.exe @('int', 'ip', 'reset')
+        Invoke-GonixNetworkCommand ipconfig.exe @('/flushdns')
+        Write-Ok 'Red reiniciada. Reiniciá la PC.'
+        Write-Log 'RED: reset completo de Winsock/TCP-IP'
+    }
+    catch {
+        Write-Fail $_.Exception.Message
+        Write-Warn 'El restablecimiento quedó incompleto. Es posible que algunos cambios requieran reiniciar.'
+    }
 }
 
 function Reset-WindowsUpdateComponents {
     Write-Info 'Esto renombra SoftwareDistribution y catroot2 para que Windows los regenere.'
     if (-not (Confirm-Gonix '¿Continuar?')) { Write-Warn 'Cancelado.'; return }
+
     $servicios = 'wuauserv', 'cryptSvc', 'bits', 'msiserver'
-    $stamp = Get-Date -Format 'yyyyMMddHHmmss'
+    $activos = [ordered]@{}
+    $fallos = New-Object System.Collections.Generic.List[string]
+    $stamp = Get-Date -Format 'yyyyMMddHHmmssfff'
     try {
-        foreach ($s in $servicios) { Stop-Service -Name $s -Force -ErrorAction SilentlyContinue }
+        foreach ($s in $servicios) {
+            $servicio = Get-Service -Name $s -ErrorAction Stop
+            if ($servicio.Status -eq 'Stopped') { continue }
+            if ($servicio.Status -notin 'Running', 'Paused') {
+                throw "El servicio '$s' está en estado '$($servicio.Status)'."
+            }
+            $activos[$s] = $servicio.Status
+            Stop-Service -Name $s -ErrorAction Stop
+        }
         foreach ($d in @((Join-Path $env:windir 'SoftwareDistribution'), (Join-Path $env:windir 'System32\catroot2'))) {
-            if (Test-Path -LiteralPath $d) {
-                try {
+            try {
+                if (Test-Path -LiteralPath $d -ErrorAction Stop) {
                     Rename-Item -LiteralPath $d -NewName ((Split-Path $d -Leaf) + ".old-$stamp") -ErrorAction Stop
                     Write-Ok (TF '{0} renombrada.' @((Split-Path $d -Leaf)))
                 }
-                catch { Write-Fail (TF 'No se pudo renombrar {0}: {1}' @((Split-Path $d -Leaf), $_.Exception.Message)) }
             }
+            catch { $fallos.Add((TF 'No se pudo renombrar {0}: {1}' @((Split-Path $d -Leaf), $_.Exception.Message))) }
         }
     }
+    catch { $fallos.Add($_.Exception.Message) }
     finally {
-        foreach ($s in 'cryptSvc', 'bits', 'wuauserv') { Start-Service -Name $s -ErrorAction SilentlyContinue }
+        foreach ($s in @('cryptSvc', 'bits', 'wuauserv', 'msiserver')) {
+            if (-not $activos.Contains($s)) { continue }
+            try {
+                $servicio = Get-Service -Name $s -ErrorAction Stop
+                if ($servicio.Status -eq $activos[$s]) { continue }
+                Start-Service -Name $s -ErrorAction Stop
+                if ($activos[$s] -eq 'Paused') { Suspend-Service -Name $s -ErrorAction Stop }
+            }
+            catch { $fallos.Add("No se pudo restaurar el servicio '$s': $($_.Exception.Message)") }
+        }
+    }
+    if ($fallos.Count -gt 0) {
+        foreach ($fallo in $fallos) {
+            Write-Fail $fallo
+            Write-Log "WU FALLO: $fallo"
+        }
+        return
     }
     Write-Ok 'Componentes de Windows Update reiniciados.'
     Write-Log 'WU: componentes reiniciados'

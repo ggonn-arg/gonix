@@ -2,32 +2,50 @@ name: Gonix tests
 
 on:
   push:
+    branches-ignore:
+      - 'release-check/**'
   pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
-  pester:
+  catalog:
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate catalog and profiles
+        shell: pwsh
+        run: ./tools/Test-GonixCatalog.ps1
+      - name: Check generated catalog
+        run: node tools/build-chat-catalog.cjs --check
+
+  pester:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - name: Install Pester
+      - name: Analyze scripts and run Pester
         shell: pwsh
-        run: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
-
-      - name: Install PSScriptAnalyzer
-        shell: pwsh
-        run: Install-Module PSScriptAnalyzer -RequiredVersion 1.23.0 -Scope CurrentUser -Force -SkipPublisherCheck
-
-      - name: Analyze PowerShell scripts
-        shell: pwsh
+        env:
+          GONIX_CI_SHELL: ${{ matrix.shell }}
         run: |
-          $issues = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error)
-          if ($issues.Count -gt 0) {
-            $issues | Format-List | Out-String | Write-Host
-            throw "PSScriptAnalyzer found $($issues.Count) error(s)."
-          }
+          & $env:GONIX_CI_SHELL -NoProfile -NonInteractive -File ./tools/Invoke-GonixCiTests.ps1
+          exit $LASTEXITCODE
 
-      - name: Run Pester
-        shell: pwsh
-        run: Invoke-Pester -Path ./Tests/Gonix.Tests.ps1 -Output Detailed
+      - name: Upload Pester coverage
+        if: ${{ !cancelled() && hashFiles('coverage.xml') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-${{ matrix.shell }}
+          path: coverage.xml

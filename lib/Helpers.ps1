@@ -48,12 +48,13 @@ function Test-GonixConsentResponse {
 }
 
 function Get-GonixSettingsPath {
-    $directory = if ($env:GONIX_TEST_DATA_ROOT) {
-        $env:GONIX_TEST_DATA_ROOT
+    param([switch]$ReadOnly)
+    $directory = if ($script:GonixTestDataRoot) {
+        $script:GonixTestDataRoot
     } else {
         Join-Path $env:APPDATA 'Gonix'
     }
-    if (-not (Test-Path -LiteralPath $directory)) {
+    if (-not $ReadOnly -and -not (Test-Path -LiteralPath $directory)) {
         New-Item -ItemType Directory -Path $directory -Force | Out-Null
     }
     return (Join-Path $directory 'settings.json')
@@ -61,7 +62,7 @@ function Get-GonixSettingsPath {
 
 function Initialize-GonixLocalization {
     $language = Get-DetectedGonixLanguage
-    $settingsPath = Get-GonixSettingsPath
+    $settingsPath = Get-GonixSettingsPath -ReadOnly
     if (Test-Path -LiteralPath $settingsPath) {
         try {
             $settings = Read-JsonObject $settingsPath
@@ -139,19 +140,29 @@ function Test-Admin {
 
 # Carpeta de datos persistente (historial y log). No se borra al cerrar Gonix.
 function Get-DataDir {
-    $d = if ($env:GONIX_TEST_DATA_ROOT) {
-        $env:GONIX_TEST_DATA_ROOT
-    } else {
-        Join-Path $env:ProgramData 'Gonix'
-    }
-    if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
-    if (-not $env:GONIX_TEST_DATA_ROOT) {
-        $directory = Get-Item -LiteralPath $d -Force -ErrorAction Stop
-        if (-not $directory.PSIsContainer -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            throw "La carpeta de datos de Gonix no es un directorio seguro: '$d'."
+    if ($script:GonixTestDataRoot) {
+        if (-not (Test-Path -LiteralPath $script:GonixTestDataRoot)) {
+            New-Item -ItemType Directory -Path $script:GonixTestDataRoot -Force | Out-Null
         }
-        Set-GonixProtectedAcl -Path $d -Directory
+        return $script:GonixTestDataRoot
     }
+
+    $d = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'Gonix'
+    if (-not (Test-Path -LiteralPath $d -ErrorAction Stop)) {
+        $acl = [Security.AccessControl.DirectorySecurity]::new()
+        $acl.SetSecurityDescriptorSddlForm('O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)')
+        if ($PSVersionTable.PSEdition -eq 'Core') {
+            [IO.FileSystemAclExtensions]::Create([IO.DirectoryInfo]::new($d), $acl)
+        }
+        else {
+            [void][IO.Directory]::CreateDirectory($d, $acl)
+        }
+    }
+    $directory = Get-Item -LiteralPath $d -Force -ErrorAction Stop
+    if (-not $directory.PSIsContainer -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "La carpeta de datos de Gonix no es un directorio seguro: '$d'."
+    }
+    Set-GonixProtectedAcl -Path $d -Directory
     return $d
 }
 
@@ -190,7 +201,9 @@ function Set-GonixProtectedAcl {
 
 function Test-GonixTrustedHistoryOwner {
     param([Parameter(Mandatory = $true)][string]$Path)
-    if ($env:GONIX_TEST_DATA_ROOT) { return $true }
+    if ($script:GonixTestDataRoot) { return $true }
+    $file = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
 
     $ownerSid = (Get-Acl -LiteralPath $Path -ErrorAction Stop).GetOwner(
         [Security.Principal.SecurityIdentifier]
@@ -290,8 +303,9 @@ function Convert-JsObject {
 function Read-JsonArray {
     param([string]$Ruta)
     try {
-        $raw = Get-Content -LiteralPath $Ruta -Raw -Encoding UTF8
-        $value = $raw | ConvertFrom-Json
+        $raw = Get-Content -LiteralPath $Ruta -Raw -Encoding UTF8 -ErrorAction Stop
+        if ($raw -notmatch '^\s*\[') { throw 'Se esperaba una lista JSON.' }
+        $value = $raw | ConvertFrom-Json -ErrorAction Stop
         $result = New-Object System.Collections.Generic.List[object]
         foreach ($item in @($value)) {
             $result.Add($item)
@@ -305,8 +319,9 @@ function Read-JsonArray {
 
 function Read-JsonObject {
     param([string]$Ruta)
-    $raw = Get-Content -LiteralPath $Ruta -Raw -Encoding UTF8
-    return ($raw | ConvertFrom-Json)
+    $raw = Get-Content -LiteralPath $Ruta -Raw -Encoding UTF8 -ErrorAction Stop
+    if ($raw -notmatch '^\s*\{') { throw "Se esperaba un objeto JSON en '$Ruta'." }
+    return ($raw | ConvertFrom-Json -ErrorAction Stop)
 }
 
 # ---------- Registro ----------
@@ -326,17 +341,20 @@ function ConvertTo-RegistryValue {
 }
 
 function Get-RegState {
-    param([string]$Ruta, [string]$Nombre)
+    param([string]$Ruta, [string]$Nombre, [switch]$Strict)
     $r = [pscustomobject]@{ Existe = $false; Valor = $null; Tipo = $null }
+    $k = $null
     try {
-        if (-not (Test-Path -LiteralPath $Ruta)) { return $r }
+        if (-not (Test-Path -LiteralPath $Ruta -ErrorAction Stop)) { return $r }
         $k = Get-Item -LiteralPath $Ruta -ErrorAction Stop
         if (@($k.GetValueNames()) -contains $Nombre) {
             $r.Existe = $true
             $r.Valor  = $k.GetValue($Nombre, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
             $r.Tipo   = $k.GetValueKind($Nombre).ToString()
         }
-    } catch {}
+    }
+    catch { if ($Strict) { throw } }
+    finally { if ($k) { $k.Dispose() } }
     return $r
 }
 
@@ -356,9 +374,14 @@ function Set-RegValue {
 
 function Remove-RegValue {
     param([string]$Ruta, [string]$Nombre)
-    if (Test-Path -LiteralPath $Ruta) {
-        Remove-ItemProperty -LiteralPath $Ruta -Name $Nombre -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $Ruta -ErrorAction Stop)) { return }
+    $key = Get-Item -LiteralPath $Ruta -ErrorAction Stop
+    try {
+        if ($key.GetValueNames() -contains $Nombre) {
+            Remove-ItemProperty -LiteralPath $Ruta -Name $Nombre -Force -ErrorAction Stop
+        }
     }
+    finally { $key.Dispose() }
 }
 
 # ---------- Servicios (lee/restaura el modo de inicio real, incluido "retrasado") ----------
@@ -366,7 +389,7 @@ function Get-ServiceStartup {
     param([string]$Nombre)
     $k = "HKLM:\SYSTEM\CurrentControlSet\Services\$Nombre"
     if (-not (Test-Path -LiteralPath $k)) { return $null }
-    $p = Get-ItemProperty -LiteralPath $k
+    $p = Get-ItemProperty -LiteralPath $k -ErrorAction Stop
     $start = [int]$p.Start
     $delayed = $false
     if ($start -eq 2 -and ($p.PSObject.Properties.Name -contains 'DelayedAutostart') -and [int]$p.DelayedAutostart -eq 1) { $delayed = $true }
