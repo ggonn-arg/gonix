@@ -111,6 +111,11 @@ jobs:
             & $sbomScript -ArchivePath (Join-Path $env:GITHUB_WORKSPACE 'gonix-winget.zip') -Version $version
           }
 
+      - name: Smoke-test PowerShell launcher
+        shell: powershell
+        timeout-minutes: 3
+        run: ./Tests/Invoke-GonixLauncherSmoke.ps1 -PackagePath ./gonix.zip -ReleaseTag $env:RELEASE_TAG
+
       - name: Attest Gonix package
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
