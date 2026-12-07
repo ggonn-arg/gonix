@@ -16,27 +16,22 @@ $payload = Join-Path $testRoot 'payload'
 $fixture = Join-Path $testRoot 'gonix.zip'
 $previousResult = $env:GONIX_CI_LAUNCHER_RESULT
 $env:GONIX_CI_LAUNCHER_RESULT = Join-Path $testRoot 'result.json'
-$releaseApi = 'https://api.github.com/repos/ggonn-arg/gonix/releases/latest'
-$tagApi = "https://api.github.com/repos/ggonn-arg/gonix/releases/tags/$expectedReleaseTag"
+$latestAsset = 'https://github.com/ggonn-arg/gonix/releases/latest/download/gonix.zip'
 $releaseAssets = "https://github.com/ggonn-arg/gonix/releases/download/$expectedReleaseTag"
 $download = @{ Directory = $null }
 
 # Substitute just the release metadata and byte transfer. The launcher creates and
 # deletes its real protected workspace, checks the hash and starts Windows PowerShell.
-function Invoke-RestMethod {
-    param([string]$Uri, [hashtable]$Headers)
-    if ($Uri -cne $releaseApi -and $Uri -cne $tagApi) { throw "Unexpected release API URL: $Uri" }
-    @{
-        tag_name = $expectedReleaseTag
-        assets = foreach ($name in 'gonix.zip', 'gonix.zip.sha256') {
-            @{ name = $name; browser_download_url = "$releaseAssets/$name" }
-        }
-    }
-}
-
 function Invoke-WebRequest {
-    param([string]$Uri, [string]$OutFile, [switch]$UseBasicParsing)
-    if ($Uri -ceq "$releaseAssets/gonix.zip") {
+    [CmdletBinding()]
+    param(
+        [string]$Uri, [string]$OutFile, [switch]$UseBasicParsing, [string]$Method,
+        [int]$MaximumRedirection, [int]$TimeoutSec
+    )
+    if ($Uri -ceq $latestAsset -and $Method -eq 'Head' -and $MaximumRedirection -eq 0) {
+        @{ Headers = @{ Location = "$releaseAssets/gonix.zip" } }
+    }
+    elseif ($Uri -ceq "$releaseAssets/gonix.zip") {
         $download.Directory = Split-Path -Parent $OutFile
         Copy-Item -LiteralPath $fixture -Destination $OutFile
     }

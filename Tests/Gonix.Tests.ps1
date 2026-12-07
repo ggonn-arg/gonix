@@ -1148,14 +1148,13 @@ Describe 'Seguridad basica del proyecto' {
         $launcher | Should -Match 'Get-FileHash.*SHA256'
         $launcher | Should -Match 'SecurityProtocolType\]::Tls12'
         $launcher | Should -Not -Match 'EncodedCommand|FromBase64String|Verb RunAs|ExecutionPolicy\s+Bypass'
-        $launcher | Should -Not -Match '/commits/main|archive/\$ref\.zip'
+        $launcher | Should -Not -Match 'api\.github\.com|/commits/main|archive/\$ref\.zip'
         ($launcher -split "`n" | Where-Object { $_ -match 'Invoke-Expression|irm .*\\|.*iex' }).Count | Should -Be 0
     }
 
     It 'pide abrir PowerShell como administrador antes de descargar o iniciar Gonix' {
         $launcher = Get-Content -LiteralPath (Join-Path $script:root 'Lanzador.ps1') -Raw -Encoding UTF8
         $inline = $launcher.Replace('if (-not $esAdmin) {', 'if ($true) {')
-        Mock Invoke-RestMethod { throw 'Unexpected download' }
         Mock Invoke-WebRequest { throw 'Unexpected download' }
         Mock Start-Process { throw 'Unexpected process' }
         Mock Write-Host {}
@@ -1167,7 +1166,6 @@ Describe 'Seguridad basica del proyecto' {
         finally { $global:LASTEXITCODE = $previousCode }
 
         Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like '*PowerShell como administrador*' }
-        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
         Should -Invoke Invoke-WebRequest -Times 0 -Exactly
         Should -Invoke Start-Process -Times 0 -Exactly
     }
@@ -1177,6 +1175,7 @@ Describe 'Seguridad basica del proyecto' {
         @{ Case = 'ZIP válido'; Failure = ''; ExpectedCode = 23 }
         @{ Case = 'SHA-256 incorrecto'; Failure = 'hash'; ExpectedCode = 1 }
         @{ Case = 'descarga interrumpida'; Failure = 'download'; ExpectedCode = 1 }
+        @{ Case = 'redireccionamiento inesperado'; Failure = 'redirect'; ExpectedCode = 1 }
     ) {
         $launcher = Get-Content -LiteralPath (Join-Path $script:root 'Lanzador.ps1') -Raw -Encoding UTF8
         $script:releaseWorkspace = Join-Path $TestDrive ('gonix-' + [guid]::NewGuid().ToString('N'))
@@ -1195,25 +1194,25 @@ Describe 'Seguridad basica del proyecto' {
         $launcher | Should -Match $workspaceBlock
         $inline = $launcher.Replace('if (-not $esAdmin) {', 'if ($false) {')
         $inline = [regex]::Replace($inline, $workspaceBlock, [Text.RegularExpressions.MatchEvaluator]{ param($match) $isolatedWorkspace })
-        Mock Invoke-RestMethod {
-            @{
-                tag_name = 'v1.0.4'
-                assets = @(
-                    @{ name = 'gonix.zip'; browser_download_url = 'https://github.com/ggonn-arg/gonix/releases/download/v1.0.4/gonix.zip' }
-                    @{ name = 'gonix.zip.sha256'; browser_download_url = 'https://github.com/ggonn-arg/gonix/releases/download/v1.0.4/gonix.zip.sha256' }
-                )
-            }
-        }
         Mock Invoke-WebRequest {
-            if ([string]$Uri -like '*.sha256') {
+            if ($Method -eq 'Head') {
+                if ([string]$Uri -cne 'https://github.com/ggonn-arg/gonix/releases/latest/download/gonix.zip') {
+                    throw 'Unexpected release lookup'
+                }
+                $location = if ($script:launcherFailure -eq 'redirect') { 'https://example.invalid/gonix.zip' }
+                else { 'https://github.com/ggonn-arg/gonix/releases/download/v1.0.4/gonix.zip' }
+                @{ Headers = @{ Location = $location } }
+            }
+            elseif ([string]$Uri -ceq 'https://github.com/ggonn-arg/gonix/releases/download/v1.0.4/gonix.zip.sha256') {
                 $digest = if ($script:launcherFailure -eq 'hash') { '0' * 64 }
                 else { (Get-FileHash -LiteralPath $script:releaseArchive -Algorithm SHA256).Hash }
                 Set-Content -LiteralPath $OutFile -Value "$digest  gonix.zip" -Encoding ASCII
             }
-            else {
+            elseif ([string]$Uri -ceq 'https://github.com/ggonn-arg/gonix/releases/download/v1.0.4/gonix.zip') {
                 Copy-Item -LiteralPath $script:releaseArchive -Destination $OutFile
                 if ($script:launcherFailure -eq 'download') { throw 'Connection interrupted' }
             }
+            else { throw 'Unexpected download URL' }
         }
         Mock Read-Host { '' }
         Mock Start-Process {
@@ -1236,6 +1235,9 @@ Describe 'Seguridad basica del proyecto' {
         else {
             Should -Invoke Start-Process -Times 1 -Exactly
             $script:launchedContents | Should -Match '# Local launcher fixture'
+        }
+        if ($Failure -eq 'redirect') {
+            Should -Invoke Invoke-WebRequest -Times 0 -Exactly -ParameterFilter { $Method -ne 'Head' }
         }
         Test-Path -LiteralPath $script:releaseWorkspace | Should -BeFalse
     }
