@@ -2,6 +2,8 @@ name: Gonix tests
 
 on:
   push:
+    branches-ignore:
+      - 'release-check/**'
   pull_request:
   workflow_call:
 
@@ -33,35 +35,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install Pester
-        shell: ${{ matrix.shell }}
-        run: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
-
-      - name: Install PSScriptAnalyzer
-        shell: ${{ matrix.shell }}
-        run: Install-Module PSScriptAnalyzer -RequiredVersion 1.23.0 -Scope CurrentUser -Force -SkipPublisherCheck
-
-      - name: Analyze PowerShell scripts
-        shell: ${{ matrix.shell }}
+      - name: Analyze scripts and run Pester
+        shell: pwsh
+        env:
+          GONIX_CI_SHELL: ${{ matrix.shell }}
         run: |
-          $issues = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error)
-          if ($issues.Count -gt 0) {
-            $issues | Format-List | Out-String | Write-Host
-            throw "PSScriptAnalyzer found $($issues.Count) error(s)."
-          }
-
-      - name: Run Pester
-        shell: ${{ matrix.shell }}
-        run: |
-          $config = New-PesterConfiguration
-          $config.Run.Path = './Tests/Gonix.Tests.ps1'
-          $config.Run.PassThru = $true
-          $config.Output.Verbosity = 'Detailed'
-          $config.CodeCoverage.Enabled = $true
-          $config.CodeCoverage.Path = @('./lib/*.ps1','./Gonix.ps1','./Lanzador.ps1')
-          $config.CodeCoverage.OutputPath = './coverage.xml'
-          $result = Invoke-Pester -Configuration $config
-          if ($result.Result -ne 'Passed' -or $result.PassedCount -eq 0) { exit 1 }
+          & $env:GONIX_CI_SHELL -NoProfile -NonInteractive -File ./tools/Invoke-GonixCiTests.ps1
+          exit $LASTEXITCODE
 
       - name: Upload Pester coverage
         if: ${{ !cancelled() && hashFiles('coverage.xml') != '' }}
