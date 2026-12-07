@@ -48,36 +48,43 @@ También podés encontrar el botón **Sponsor** en GitHub.
 
 **Requisitos:** Windows 11 (también corre en Windows 10, con algunos tweaks sin efecto), Windows PowerShell 5.1 y permisos de administrador.
 
-### Opción 1: una línea (sin instalar nada)
+### Opción 1 · Descargar y verificar la versión publicada
 
-Abrí **PowerShell** y pegá:
+1. Descargá `gonix.zip` y `gonix.zip.sha256` desde [GitHub Releases](https://github.com/ggonn-arg/gonix/releases).
+2. Con GitHub CLI instalado, iniciá sesión con `gh auth login` y verificá el ZIP antes de extraerlo. Usá el tag de la versión que descargaste en lugar de `vX.Y.Z`.
+
+   ```powershell
+   gh attestation verify .\gonix.zip --repo ggonn-arg/gonix --signer-workflow ggonn-arg/gonix/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
+   Get-FileHash .\gonix.zip -Algorithm SHA256
+   ```
+
+   La certificación de procedencia está disponible para las versiones construidas por el workflow actualizado. Compará también el resultado de `Get-FileHash` con el contenido de `gonix.zip.sha256`. Para `gonix-winget.zip` usá el mismo comando de verificación de procedencia con ese nombre de archivo.
+3. Una vez verificado el archivo, extraé el ZIP y abrí `Gonix.bat`. Windows solicitará permisos de administrador.
+
+### Opción 2 · Desde PowerShell
+
+Abrí **Windows PowerShell** con **Ejecutar como administrador**, aceptá el aviso de Windows y pegá este comando:
 
 ```powershell
 irm https://ggonn-arg.github.io/gonix/win.txt | iex
 ```
 
-El instalador ya está publicado en GitHub Pages. Cada cambio posterior de `Lanzador.ps1` en `main` se publica automáticamente mediante el workflow **Publish Gonix PowerShell launcher**. El lanzador solicita elevación a administrador y descarga `gonix.zip` junto con `gonix.zip.sha256` del último Release; verifica el SHA-256 antes de extraerlo. Usa TLS 1.2 para las conexiones HTTPS.
+El comando descarga y ejecuta el lanzador publicado en GitHub Pages. Podés [revisar el lanzador](https://ggonn-arg.github.io/gonix/win.txt) antes de usarlo. Gonix verifica el SHA-256 del ZIP contra el valor publicado junto a la última versión estable y usa la política de ejecución configurada en Windows.
 
-Los Releases se generan al publicar un tag semántico `vMAJOR.MINOR.PATCH[-prerelease]` (por ejemplo, `v1.0.3`). El workflow ejecuta Pester y PSScriptAnalyzer, toma esa versión para el archivo `VERSION` del paquete y publica `gonix.zip` junto con `gonix.zip.sha256`. El lanzador no usa el ZIP de `main` como alternativa: si no hay un Release con los dos archivos, se detiene y muestra el motivo.
+Para que el lanzador también compruebe la procedencia, guardá el archivo revisado como `Lanzador.ps1` y ejecutá `.\Lanzador.ps1 -VerifyProvenance` desde PowerShell como administrador. Esta opción requiere GitHub CLI en `Program Files\GitHub CLI`, acceso a GitHub y una versión con certificación. Cada ZIP nuevo incluye un inventario de archivos CycloneDX en un asset `.cdx.json`.
 
-El workflow también prepara un paquete portable y sus tres manifiestos para WinGet en las versiones estables. Que Gonix aparezca en el catálogo oficial requiere que Microsoft apruebe el [pull request de WinGet](https://github.com/microsoft/winget-pkgs/pull/494344); hasta entonces, la instalación de una línea sigue siendo la opción publicada.
+Usá `-ReleaseTag` con el tag exacto de Releases para abrir una beta o volver a una versión anterior. Por ejemplo, `.\Lanzador.ps1 -ReleaseTag v1.0.4-beta.1 -VerifyProvenance` si ese tag ya está publicado. El historial se comparte entre versiones.
 
-Como alternativa, podés obtener el lanzador directamente desde la API de GitHub:
+Los Releases se generan al publicar un tag semántico `vMAJOR.MINOR.PATCH[-prerelease]`. El workflow ejecuta Pester y PSScriptAnalyzer, toma la versión del tag para el archivo `VERSION`, verifica la procedencia de los ZIP y publica `gonix.zip` junto con `gonix.zip.sha256`. El lanzador requiere un Release estable con ambos archivos.
 
-```powershell
-irm -Uri 'https://api.github.com/repos/ggonn-arg/gonix/contents/Lanzador.ps1?ref=main' -Headers @{Accept='application/vnd.github.raw+json';'User-Agent'='Gonix'} | iex
-```
+El workflow también prepara un paquete portable y sus tres manifiestos para WinGet en las versiones estables. Que Gonix aparezca en el catálogo oficial requiere que Microsoft apruebe el [pull request de WinGet](https://github.com/microsoft/winget-pkgs/pull/494344); podés descargar el paquete portable desde Releases.
 
-Descarga Gonix a una carpeta temporal, lo ejecuta y borra los archivos descargados al cerrar. El historial de cambios **no** se borra: se guarda en `%ProgramData%\Gonix`.
+Gonix se ejecuta desde una carpeta temporal que se elimina al cerrar. El historial se conserva en `%ProgramData%\Gonix`.
 
-### Opción 2: descargar el ZIP
+### Opción 3 · Descargar el código fuente
 
 1. En GitHub: **Code → Download ZIP**, y extraé la carpeta.
 2. Doble clic en `Gonix.bat`. Pide permisos de administrador solo.
-
-### Opción 3: revisar el código antes de usarlo
-
-Podés descargar el ZIP desde GitHub, revisar los scripts y después ejecutar `Gonix.bat` como administrador.
 
 > Ejecutar un script de internet con permisos de administrador exige confianza. Podés leer todo el código antes de usarlo: es texto plano, sin binarios.
 
@@ -87,6 +94,8 @@ Podés descargar el ZIP desde GitHub, revisar los scripts y después ejecutar `G
 
 Gonix ofrece español latinoamericano e inglés. Al iniciar, detecta el idioma de Windows: si no es español, usa inglés. También podés cambiar el idioma desde el menú principal con **L → Cambiar idioma**. La preferencia manual queda guardada en `%APPDATA%\Gonix\settings.json`.
 
+El repositorio también contiene traducciones preliminares al alemán, francés, hindi, italiano, portugués de Brasil y chino simplificado.
+
 ---
 
 ## Qué podés hacer
@@ -94,7 +103,7 @@ Gonix ofrece español latinoamericano e inglés. Al iniciar, detecta el idioma d
 | Menú | Para qué sirve |
 |---|---|
 | **Aplicar un perfil** | Aplica un conjunto de ajustes con un solo paso (Recomendado, Gaming, Gaming avanzado, Oficina, Notebook, Privacidad total). Antes de aplicar te muestra la lista. |
-| **Elegir ajustes manualmente** | 46 ajustes en 4 categorías: Privacidad, Sistema, Rendimiento y Zona de peligro. Cada uno muestra si ya está aplicado y su nivel de riesgo. |
+| **Elegir ajustes manualmente** | 45 ajustes en 4 categorías: Privacidad, Sistema, Rendimiento y Zona de peligro. Buscá por nombre, descripción o ID con **B**. Cada ajuste muestra su estado y nivel de riesgo. |
 | **Ver recomendaciones para juegos** | Revisa Modo Juego, captura, HAGS, pantallas, memoria y fechas de drivers; en notebooks con varias GPU permite guardar una preferencia de alto rendimiento por juego. No mide FPS. |
 | **Apps preinstaladas** | Desinstala 17 apps de Windows que quizás no uses (Skype, Noticias, Clipchamp, etc.). |
 | **Administrar aplicaciones** | Instala 55 programas, lista las aplicaciones instaladas, busca y actualiza apps con WinGet, refresca sus fuentes y ofrece ayuda para recuperar App Installer. También administra reversiblemente Run del usuario/equipo, la carpeta Inicio del usuario y tareas ajenas a Windows que se activan al iniciar o iniciar sesión. |
@@ -218,17 +227,40 @@ Probá cerrar sesión y volver a entrar, o reiniciar. El detalle (`d N`) indica 
 Gonix/
 ├── Gonix.ps1            Punto de entrada
 ├── Gonix.bat            Doble clic para abrir
-├── Lanzador.ps1         Descarga y ejecuta (modo "una línea")
+├── Lanzador.ps1         Descarga, verifica y ejecuta el Release
 ├── lib/
 │   ├── Helpers.ps1      Mensajes, registro, servicios
 │   ├── Backup.ps1       Historial, deshacer, punto de restauración
 │   ├── Core.ps1         Motor de tweaks y acciones internas
+│   ├── Diagnostics.ps1 Vista previa de ajustes e informes del equipo
 │   ├── Mantenimiento.ps1  Limpieza, reparación, Windows Update, apps
 │   └── UI.ps1           Menús
 ├── locales/             Catálogos; actualmente solo español e inglés están habilitados
 ├── tweaks/              Tweaks (JSON), apps de winget y apps preinstaladas
 └── profiles/            Perfiles (JSON)
 ```
+
+## Simulación, diagnóstico y recuperación
+
+```powershell
+.\Gonix.ps1 -DryRun -Profile recomendado
+.\Gonix.ps1 -DryRun -ImportConfig .\mi-config.json
+.\Gonix.ps1 -Diagnostics > diagnostico.json
+.\Gonix.ps1 -Diagnostics -Baseline .\diagnostico.json > comparacion.json
+.\Gonix.ps1 -RestoreAll
+```
+
+La simulación y el diagnóstico funcionan sin elevar permisos. La vista previa en JSON indica el estado que se pudo leer, el riesgo, el reinicio o cierre de sesión requerido y los valores actuales y propuestos para cambios del registro. Las acciones internas se identifican por nombre y descripción.
+
+La comparación informa diferencias de memoria y carga de CPU entre dos lecturas. Son muestras puntuales. Para comparar perfiles repetí las mediciones con las mismas aplicaciones y carga de trabajo.
+
+`-RestoreAll` pide confirmación y revierte las entradas del historial desde la más reciente. Si encuentra un error, conserva la entrada y las anteriores para otro intento. También está disponible con **R** en **Historial y deshacer**.
+
+En **Perfiles**, escribí **C** y el número del perfil para guardar una copia con las exclusiones que elijas. Podés simular ese JSON con `-DryRun -ImportConfig` o abrirlo con **I** en el mismo menú.
+
+Para automatizar una importación validada, ejecutá `.\Gonix.ps1 -ImportConfig .\mi-config.json -NonInteractive` desde una consola que ya tenga permisos de administrador. Admite riesgo bajo y medio y omite el diálogo de confirmación y de punto de restauración. Comprobá el código de salida para detectar un fallo o una aplicación parcial.
+
+[Hoja de ruta](https://github.com/ggonn-arg/gonix/blob/main/ROADMAP.md) · [Seguridad](https://github.com/ggonn-arg/gonix/security/policy) · [Privacidad](https://github.com/ggonn-arg/gonix/blob/main/PRIVACY.md) · [Protocolo de medición](https://github.com/ggonn-arg/gonix/blob/main/BENCHMARKS.md)
 
 ---
 

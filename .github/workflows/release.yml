@@ -2,41 +2,41 @@ name: Gonix release
 
 on:
   push:
+    branches:
+      - 'release-check/**'
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to package and verify without publishing'
+        required: true
+        default: 'v1.0.4'
+        type: string
 
-permissions:
-  contents: write
+env:
+  RELEASE_TAG: ${{ inputs.version || (github.ref_type == 'tag' && github.ref_name) || 'v1.0.4' }}
+
+permissions: {}
 
 jobs:
+  verify:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
   package:
+    needs: verify
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install Pester
-        shell: pwsh
-        run: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
-
-      - name: Install PSScriptAnalyzer
-        shell: pwsh
-        run: Install-Module PSScriptAnalyzer -RequiredVersion 1.23.0 -Scope CurrentUser -Force -SkipPublisherCheck
-
-      - name: Analyze PowerShell scripts
-        shell: pwsh
-        run: |
-          $issues = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error)
-          if ($issues.Count -gt 0) {
-            $issues | Format-List | Out-String | Write-Host
-            throw "PSScriptAnalyzer found $($issues.Count) error(s)."
-          }
-
-      - name: Run Pester
-        shell: pwsh
-        run: |
-          $result = Invoke-Pester -Path ./Tests/Gonix.Tests.ps1 -PassThru -Output Detailed
-          if ($result.FailedCount -gt 0) { exit 1 }
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Build and smoke-test WinGet launcher
         shell: pwsh
@@ -47,7 +47,7 @@ jobs:
           ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
           if (-not $compiler) { throw 'No se encontró el compilador C# de .NET Framework.' }
 
-          if ($env:GITHUB_REF_NAME -notmatch '^v(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$') {
+          if ($env:RELEASE_TAG -cnotmatch '^v([0-9]+\.[0-9]+\.[0-9]+)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$') {
             throw 'El tag debe usar versionado semántico: vMAJOR.MINOR.PATCH[-prerelease].'
           }
           $version = $Matches[1]
@@ -87,42 +87,131 @@ jobs:
         run: |
           $staging = Join-Path $env:RUNNER_TEMP 'Gonix'
           New-Item -ItemType Directory -Path $staging -Force | Out-Null
-          Get-ChildItem -LiteralPath $env:GITHUB_WORKSPACE -Force |
-            Where-Object { $_.Name -notin @('.git', '.github') } |
-            Copy-Item -Destination $staging -Recurse -Force
-          if ($env:GITHUB_REF_NAME -notmatch '^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
-            throw "Release tag must use semantic versioning: vMAJOR.MINOR.PATCH[-prerelease]."
+          $packagePaths = @('Gonix.bat', 'Gonix.ps1', 'LICENSE', 'README.md', 'lib', 'locales', 'profiles', 'tweaks')
+          foreach ($path in $packagePaths) {
+            Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $path) -Destination $staging -Recurse -ErrorAction Stop
           }
-          Set-Content -LiteralPath (Join-Path $staging 'VERSION') -Value $Matches[1] -Encoding ASCII
+          $version = $env:RELEASE_TAG.Substring(1)
+          Set-Content -LiteralPath (Join-Path $staging 'VERSION') -Value $version -Encoding ASCII
           $output = Join-Path $env:GITHUB_WORKSPACE 'gonix.zip'
           if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Force }
           Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $output -CompressionLevel Optimal
           $hash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'gonix.zip.sha256') -Value "$hash  gonix.zip" -Encoding ASCII
+          [IO.File]::WriteAllText("$output.sha256", "$hash  gonix.zip`n", [Text.Encoding]::ASCII)
+          $sbomScript = Join-Path $env:GITHUB_WORKSPACE 'packaging\New-GonixSbom.ps1'
+          & $sbomScript -ArchivePath $output -Version $version
 
-          if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)$') {
-            $releaseVersion = $Matches[1]
+          if ($env:RELEASE_TAG -notlike '*-*') {
             & (Join-Path $env:GITHUB_WORKSPACE 'packaging\Build-WinGetPackage.ps1') `
               -RepositoryRoot $env:GITHUB_WORKSPACE `
-              -Version $releaseVersion `
+              -Version $version `
               -LauncherPath (Join-Path $env:RUNNER_TEMP 'GonixLauncher.exe') `
               -OutputDirectory $env:GITHUB_WORKSPACE
             if (-not $?) { throw 'No se pudo crear el paquete portable de WinGet.' }
+            & $sbomScript -ArchivePath (Join-Path $env:GITHUB_WORKSPACE 'gonix-winget.zip') -Version $version
           }
 
-      - name: Create GitHub release
-        uses: softprops/action-gh-release@v2
+      - name: Attest Gonix package
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
         with:
-          files: |
+          subject-path: gonix.zip
+
+      - name: Attest WinGet package
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: gonix-winget.zip
+
+      - name: Attest Gonix SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: gonix.zip
+          sbom-path: gonix.zip.cdx.json
+
+      - name: Attest WinGet SBOM
+        if: ${{ !contains(env.RELEASE_TAG, '-') }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: gonix-winget.zip
+          sbom-path: gonix-winget.zip.cdx.json
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gonix-release-assets
+          if-no-files-found: error
+          path: |
             gonix.zip
             gonix.zip.sha256
-
-      - name: Attach WinGet package and manifests
-        if: ${{ !contains(github.ref_name, '-') }}
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
+            gonix.zip.cdx.json
             gonix-winget.zip
+            gonix-winget.zip.cdx.json
             Gonix.Gonix.yaml
             Gonix.Gonix.installer.yaml
             Gonix.Gonix.locale.en-US.yaml
+
+  verify-assets:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: gonix-release-assets
+          path: release-assets
+
+      - name: Verify release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release-assets
+          sha256sum --check gonix.zip.sha256
+          archives=(gonix.zip)
+          assets=(gonix.zip.cdx.json)
+          if [[ "$RELEASE_TAG" != *-* ]]; then
+            archives+=(gonix-winget.zip)
+            assets+=(gonix-winget.zip.cdx.json Gonix.Gonix.yaml Gonix.Gonix.installer.yaml Gonix.Gonix.locale.en-US.yaml)
+          fi
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          verify_args=(--repo "$GH_REPO" --signer-workflow "$GH_REPO/.github/workflows/release.yml" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA")
+          for archive in "${archives[@]}"; do
+            gh attestation verify "$archive" "${verify_args[@]}"
+            gh attestation verify "$archive" "${verify_args[@]}" --predicate-type https://cyclonedx.org/bom --format json |
+              jq -e --slurpfile sbom "$archive.cdx.json" 'any(.[]; .verificationResult.statement.predicate == $sbom[0])' >/dev/null
+          done
+
+  publish:
+    if: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+    needs: verify-assets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: gonix-release-assets
+          path: release-assets
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd release-assets
+          assets=(gonix.zip gonix.zip.sha256 gonix.zip.cdx.json)
+          release_flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            release_flags+=(--prerelease)
+          else
+            assets+=(gonix-winget.zip gonix-winget.zip.cdx.json Gonix.Gonix.yaml Gonix.Gonix.installer.yaml Gonix.Gonix.locale.en-US.yaml)
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${release_flags[@]}" "${assets[@]}"

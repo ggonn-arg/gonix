@@ -1,11 +1,11 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 Describe 'Gonix suite' {
     BeforeAll {
         $script:root = Split-Path -Parent $PSScriptRoot
         $script:GonixRoot = $script:root
-        $env:GONIX_TEST_DATA_ROOT = Join-Path $env:TEMP ("gonix-pester-" + [guid]::NewGuid())
-        New-Item -ItemType Directory -Path $env:GONIX_TEST_DATA_ROOT -Force | Out-Null
+        $script:GonixTestDataRoot = Join-Path $env:TEMP ("gonix-pester-" + [guid]::NewGuid())
+        New-Item -ItemType Directory -Path $script:GonixTestDataRoot -Force | Out-Null
 
         . (Join-Path $script:root 'lib\Helpers.ps1')
         . (Join-Path $script:root 'lib\Backup.ps1')
@@ -24,10 +24,10 @@ Describe 'Gonix suite' {
         if (Test-Path -LiteralPath $script:testKey) {
             Remove-Item -LiteralPath $script:testKey -Recurse -Force
         }
-        if ($env:GONIX_TEST_DATA_ROOT -and (Test-Path -LiteralPath $env:GONIX_TEST_DATA_ROOT)) {
-            Remove-Item -LiteralPath $env:GONIX_TEST_DATA_ROOT -Recurse -Force
+        if ($script:GonixTestDataRoot -and (Test-Path -LiteralPath $script:GonixTestDataRoot)) {
+            Remove-Item -LiteralPath $script:GonixTestDataRoot -Recurse -Force
         }
-        Remove-Item Env:GONIX_TEST_DATA_ROOT -ErrorAction SilentlyContinue
+        $script:GonixTestDataRoot = $null
     }
 
 Describe 'Historial de tweaks de registro' {
@@ -38,6 +38,65 @@ Describe 'Historial de tweaks de registro' {
         New-Item -Path $script:testKey -Force | Out-Null
         Write-History -Lista @()
         Start-Lote
+    }
+
+    It 'conserva la entrada si Windows rechaza eliminar el valor durante deshacer' {
+        $tweak = @{
+            id = 'test-undo-delete-failure'; nombre = 'Prueba'; tipo = 'registro'
+            cambios = @(@{ ruta = $script:testKey; nombre = 'UndoDenied'; valor = 1; tipoValor = 'DWord' })
+        }
+        $script:TweakIndex[$tweak.id] = $tweak
+        Set-RegValue -Ruta $script:testKey -Nombre 'UndoDenied' -Valor 1
+        Add-History @{
+            Tipo = 'registro'; TweakId = $tweak.id; Ruta = $script:testKey
+            Nombre = 'UndoDenied'; Existia = $false; TipoValor = 'DWord'
+        }
+        Save-History
+        Mock Remove-ItemProperty { throw 'Acceso denegado.' } -ParameterFilter { $Name -eq 'UndoDenied' }
+
+        $result = Undo-Tweak -TweakId $tweak.id
+
+        $result.Ok | Should -Be 0
+        $result.Fallos | Should -Be 1
+        @(Read-History).Count | Should -Be 1
+        Get-ItemPropertyValue -LiteralPath $script:testKey -Name 'UndoDenied' | Should -Be 1
+    }
+
+    It 'conserva el orden de las entradas cuando solo se revierte parte de un lote' {
+        $entries = @(
+            [pscustomobject]@{ Lote = 'target'; TweakId = 'primero' }
+            [pscustomobject]@{ Lote = 'target'; TweakId = 'segundo' }
+            [pscustomobject]@{ Lote = 'target'; TweakId = 'tercero' }
+            [pscustomobject]@{ Lote = 'newer'; TweakId = 'otro' }
+        )
+        Write-History -Lista $entries
+        Mock Invoke-HistoryUndoEntry {
+            if ($Entrada.TweakId -ne 'segundo') { throw 'No se pudo revertir.' }
+        }
+
+        $result = Undo-Lote -Lote 'target'
+
+        $result.Ok | Should -Be 1
+        $result.Fallos | Should -Be 2
+        ((Read-History).TweakId -join ',') | Should -Be 'primero,tercero,otro'
+    }
+
+    It 'revierte el lote si no se puede persistir el historial' {
+        $tweak = @{
+            id = 'test-save-rollback'; nombre = 'Prueba'; tipo = 'registro'
+            cambios = @(@{ ruta = $script:testKey; nombre = 'SaveRollback'; valor = 1; tipoValor = 'DWord' })
+        }
+        $script:TweakIndex[$tweak.id] = $tweak
+        Set-RegValue -Ruta $script:testKey -Nombre 'SaveRollback' -Valor 1
+        Add-History @{
+            Tipo = 'registro'; TweakId = $tweak.id; Ruta = $script:testKey
+            Nombre = 'SaveRollback'; Existia = $false; TipoValor = 'DWord'
+        }
+        Mock Write-History { throw 'Disco no disponible.' }
+
+        { Save-HistoryOrRollback } | Should -Throw '*Se revirtieron los cambios*'
+        (Get-RegState -Ruta $script:testKey -Nombre 'SaveRollback').Existe | Should -BeFalse
+        $script:Pendientes.Count | Should -Be 0
     }
 
     AfterEach {
@@ -337,8 +396,8 @@ Describe 'Historial de tweaks de registro' {
     }
 
     It 'ignora el historial cuyo propietario no es de confianza' {
-        Mock Test-GonixTrustedHistoryOwner { return $false }
         Write-History -Lista @([pscustomobject]@{ Lote = 'test'; TweakId = 'unsafe' })
+        Mock Test-GonixTrustedHistoryOwner { return $false } -ParameterFilter { $Path -eq (Get-HistoryPath) }
 
         @(Read-History).Count | Should -Be 0
     }
@@ -413,7 +472,7 @@ Describe 'Historial de tweaks de registro' {
     It 'desactiva y reactiva una entrada Run del usuario sin perder el valor original' {
         Set-ItemProperty -LiteralPath $script:testKey -Name 'TestApp' `
             -Value '%LOCALAPPDATA%\Apps\TestApp.exe' -Type ExpandString
-        $startupFolder = Join-Path $env:GONIX_TEST_DATA_ROOT 'Run-Startup'
+        $startupFolder = Join-Path $script:GonixTestDataRoot 'Run-Startup'
 
         $items = @(Get-StartupItems -RunKey $script:testKey -StartupFolder $startupFolder)
         $item = $items | Where-Object { $_.Nombre -eq 'TestApp' } | Select-Object -First 1
@@ -436,7 +495,7 @@ Describe 'Historial de tweaks de registro' {
     }
 
     It 'desactiva un elemento de la carpeta Inicio y lo recupera desde el historial' {
-        $startupFolder = Join-Path $env:GONIX_TEST_DATA_ROOT 'Startup'
+        $startupFolder = Join-Path $script:GonixTestDataRoot 'Startup'
         New-Item -ItemType Directory -Path $startupFolder -Force | Out-Null
         $original = Join-Path $startupFolder 'TestApp.lnk'
         Set-Content -LiteralPath $original -Value 'shortcut test' -Encoding UTF8
@@ -457,7 +516,7 @@ Describe 'Historial de tweaks de registro' {
     It 'no sobrescribe una entrada Run que se recreó mientras estaba desactivada' {
         Mock Write-Fail {}
         Set-ItemProperty -LiteralPath $script:testKey -Name 'TestApp' -Value 'original.exe' -Type String
-        $startupFolder = Join-Path $env:GONIX_TEST_DATA_ROOT 'Run-Startup'
+        $startupFolder = Join-Path $script:GonixTestDataRoot 'Run-Startup'
         $item = @(Get-StartupItems -RunKey $script:testKey -StartupFolder $startupFolder) |
             Where-Object { $_.Nombre -eq 'TestApp' } | Select-Object -First 1
         Toggle-StartupItem -Item $item
@@ -471,8 +530,8 @@ Describe 'Historial de tweaks de registro' {
     }
 
     It 'acepta historial Run de HKLM solo para la ruta permitida' {
-        $testRoot = $env:GONIX_TEST_DATA_ROOT
-        Remove-Item Env:GONIX_TEST_DATA_ROOT
+        $testRoot = $script:GonixTestDataRoot
+        $script:GonixTestDataRoot = $null
         try {
             $allowedPath = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'
             $entry = [pscustomobject]@{
@@ -491,7 +550,7 @@ Describe 'Historial de tweaks de registro' {
             $entry.TweakId = Get-StartupItemId -Fuente 'registro' -Identidad "$($entry.Ruta)|GonixTest"
             { Test-HistoryEntryMatchesCatalog -Entrada $entry } | Should -Throw
         }
-        finally { $env:GONIX_TEST_DATA_ROOT = $testRoot }
+        finally { $script:GonixTestDataRoot = $testRoot }
     }
 
     It 'detecta únicamente tweaks conocidos del historial que ya no están aplicados' {
@@ -523,7 +582,7 @@ Describe 'Historial de tweaks de registro' {
         $script:scheduledXml = '<Task><Trigger>logon</Trigger></Task>'
         $script:scheduledTaskPath = '\GonixTest\'
         $script:scheduledTaskName = 'TestLogin'
-        $startupFolder = Join-Path $env:GONIX_TEST_DATA_ROOT 'Task-Startup'
+        $startupFolder = Join-Path $script:GonixTestDataRoot 'Task-Startup'
         New-Item -ItemType Directory -Path $startupFolder -Force | Out-Null
         Mock Get-ScheduledTask {
             [pscustomobject]@{
@@ -559,7 +618,7 @@ Describe 'Historial de tweaks de registro' {
     }
 
     It 'revierte la preferencia de alto rendimiento de un juego y conserva otras opciones' {
-        $exePath = Join-Path $env:GONIX_TEST_DATA_ROOT 'Game.exe'
+        $exePath = Join-Path $script:GonixTestDataRoot 'Game.exe'
         Set-Content -LiteralPath $exePath -Value 'test exe' -Encoding ASCII
         $script:gpuPreferenceExists = $true
         $script:gpuPreferenceValue = 'AllowHighPerformance=1;GpuPreference=1;'
@@ -616,7 +675,7 @@ Describe 'Configuración de línea de comandos' {
         }
         $script:Tweaks = @($script:TweakIndex.Values)
         $script:GonixLanguageCode = 'es-AR'
-        $script:configPath = Join-Path $env:GONIX_TEST_DATA_ROOT 'gonix-config-test.json'
+        $script:configPath = Join-Path $script:GonixTestDataRoot 'gonix-config-test.json'
         Remove-Item -LiteralPath $script:configPath -Force -ErrorAction SilentlyContinue
     }
 
@@ -646,6 +705,17 @@ Describe 'Configuración de línea de comandos' {
 
         { Invoke-GonixConfigImport -Path $script:configPath } | Should -Throw
         Should -Invoke Confirm-Gonix -Times 0 -Exactly
+    }
+
+    It 'rechaza configuraciones de riesgo alto en modo no interactivo' {
+        $script:TweakIndex['config-active'] | Add-Member -NotePropertyName riesgo -NotePropertyValue 'alto'
+        Set-Content -LiteralPath $script:configPath -Value '{"schemaVersion":1,"language":"en-US","tweaks":["config-active"]}' -Encoding UTF8
+        Mock Confirm-Gonix { throw 'Unexpected confirmation' }
+        Mock Invoke-TweakSet { throw 'Unexpected changes' }
+
+        { Invoke-GonixConfigImport -Path $script:configPath -NonInteractive } | Should -Throw '*riesgo bajo o medio*'
+        Should -Invoke Confirm-Gonix -Times 0 -Exactly
+        Should -Invoke Invoke-TweakSet -Times 0 -Exactly
     }
 
     It 'confirma antes de aplicar y cambia el idioma solo en una importación aprobada' {
@@ -716,6 +786,83 @@ Describe 'Administracion de aplicaciones con WinGet' {
         Show-AppInstaller
 
         Should -Invoke Confirm-Gonix -Times 1 -Exactly
+    }
+}
+
+Describe 'Reversión de servicios' {
+    BeforeEach {
+        Mock Get-ServiceStartup { [pscustomobject]@{ Start = 2; Delayed = $true } }
+        Mock Set-ServiceStartup {}
+        Mock Stop-Service {}
+        Mock Start-Service {}
+    }
+
+    It 'conserva detenido un servicio que ya estaba detenido antes del ajuste' {
+        Mock Get-Service { [pscustomobject]@{ Status = 'Stopped' } }
+
+        $previous = Set-ServiceTweak -Nombre 'DiagTrack' -Start 4
+        Restore-ServiceTweak -Datos $previous
+
+        Should -Invoke Stop-Service -Times 0 -Exactly
+        Should -Invoke Start-Service -Times 0 -Exactly
+        Should -Invoke Set-ServiceStartup -ParameterFilter { $Start -eq 2 -and $Delayed } -Times 1 -Exactly
+    }
+
+    It 'vuelve a iniciar un servicio que Gonix había detenido' {
+        Mock Get-Service { [pscustomobject]@{ Status = $script:serviceStatus } }
+        Mock Stop-Service { $script:serviceStatus = 'Stopped' }
+        $script:serviceStatus = 'Running'
+
+        $previous = Set-ServiceTweak -Nombre 'DiagTrack' -Start 4
+        Restore-ServiceTweak -Datos $previous
+
+        Should -Invoke Stop-Service -Times 1 -Exactly
+        Should -Invoke Start-Service -Times 1 -Exactly
+    }
+
+    It 'intenta recuperar el tipo de inicio cuando falla la detención' {
+        Mock Get-Service { [pscustomobject]@{ Status = 'Running' } }
+        Mock Stop-Service { throw 'Acceso denegado.' }
+
+        { Set-ServiceTweak -Nombre 'DiagTrack' -Start 4 } | Should -Throw '*Acceso denegado*'
+        Should -Invoke Set-ServiceStartup -ParameterFilter { $Start -eq 2 -and $Delayed } -Times 1 -Exactly
+    }
+}
+
+Describe 'Reparación de red y Windows Update' {
+    It 'informa el fallo de un comando de red y omite el mensaje de éxito' {
+        Mock Invoke-GonixNetworkCommand { throw 'ipconfig.exe /flushdns (código 1)' }
+        Mock Write-Fail {}
+        Mock Write-Ok {}
+
+        Repair-NetworkSoft
+
+        Should -Invoke Invoke-GonixNetworkCommand -Times 1 -Exactly
+        Should -Invoke Write-Fail -Times 1 -Exactly
+        Should -Invoke Write-Ok -Times 0 -Exactly
+    }
+
+    It 'restaura Windows Installer si falla el renombrado de una carpeta' {
+        Mock Confirm-Gonix { $true }
+        Mock Get-Service {
+            $status = if ($Name -eq 'msiserver' -and -not $script:installerStopped) { 'Running' } else { 'Stopped' }
+            [pscustomobject]@{ Status = $status }
+        }
+        Mock Stop-Service { $script:installerStopped = $true }
+        Mock Start-Service {}
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -match 'SoftwareDistribution|catroot2' }
+        Mock Rename-Item { throw 'Carpeta en uso.' }
+        Mock Write-Ok {}
+        Mock Write-Fail {}
+        Mock Write-Log {}
+        $script:installerStopped = $false
+
+        Reset-WindowsUpdateComponents
+
+        Should -Invoke Stop-Service -ParameterFilter { $Name -eq 'msiserver' } -Times 1 -Exactly
+        Should -Invoke Start-Service -ParameterFilter { $Name -eq 'msiserver' } -Times 1 -Exactly
+        Should -Invoke Write-Fail -Times 2 -Exactly
+        Should -Invoke Write-Ok -Times 0 -Exactly
     }
 }
 
@@ -936,8 +1083,8 @@ Describe 'Seguridad basica del proyecto' {
     }
 
     It 'genera el paquete portable de WinGet con sus archivos y hash correctos' {
-        $outputDirectory = Join-Path $env:GONIX_TEST_DATA_ROOT 'winget-package'
-        $launcherPath = Join-Path $env:GONIX_TEST_DATA_ROOT 'GonixLauncher.exe'
+        $outputDirectory = Join-Path $script:GonixTestDataRoot 'winget-package'
+        $launcherPath = Join-Path $script:GonixTestDataRoot 'GonixLauncher.exe'
         [System.IO.File]::WriteAllText($launcherPath, 'launcher-test')
 
         $result = & (Join-Path $script:root 'packaging\Build-WinGetPackage.ps1') `
@@ -1000,9 +1147,135 @@ Describe 'Seguridad basica del proyecto' {
         $launcher | Should -Match 'gonix\.zip\.sha256'
         $launcher | Should -Match 'Get-FileHash.*SHA256'
         $launcher | Should -Match 'SecurityProtocolType\]::Tls12'
-        $launcher | Should -Match 'Start-Process.*Verb RunAs'
+        $launcher | Should -Not -Match 'EncodedCommand|FromBase64String|Verb RunAs|ExecutionPolicy\s+Bypass'
         $launcher | Should -Not -Match '/commits/main|archive/\$ref\.zip'
         ($launcher -split "`n" | Where-Object { $_ -match 'Invoke-Expression|irm .*\\|.*iex' }).Count | Should -Be 0
+    }
+
+    It 'pide abrir PowerShell como administrador antes de descargar o iniciar Gonix' {
+        $launcher = Get-Content -LiteralPath (Join-Path $script:root 'Lanzador.ps1') -Raw -Encoding UTF8
+        $inline = $launcher.Replace('if (-not $esAdmin) {', 'if ($true) {')
+        Mock Invoke-RestMethod { throw 'Unexpected download' }
+        Mock Invoke-WebRequest { throw 'Unexpected download' }
+        Mock Start-Process { throw 'Unexpected process' }
+        Mock Write-Host {}
+        $previousCode = $global:LASTEXITCODE
+        try {
+            $inline | Invoke-Expression
+            $global:LASTEXITCODE | Should -Be 1
+        }
+        finally { $global:LASTEXITCODE = $previousCode }
+
+        Should -Invoke Write-Host -Times 1 -Exactly -ParameterFilter { $Object -like '*PowerShell como administrador*' }
+        Should -Invoke Invoke-RestMethod -Times 0 -Exactly
+        Should -Invoke Invoke-WebRequest -Times 0 -Exactly
+        Should -Invoke Start-Process -Times 0 -Exactly
+    }
+
+
+    It 'procesa las descargas del comando de instalación y limpia sus temporales: <Case>' -ForEach @(
+        @{ Case = 'ZIP válido'; Failure = ''; ExpectedCode = 23 }
+        @{ Case = 'SHA-256 incorrecto'; Failure = 'hash'; ExpectedCode = 1 }
+        @{ Case = 'descarga interrumpida'; Failure = 'download'; ExpectedCode = 1 }
+    ) {
+        $launcher = Get-Content -LiteralPath (Join-Path $script:root 'Lanzador.ps1') -Raw -Encoding UTF8
+        $script:releaseWorkspace = Join-Path $TestDrive ('gonix-' + [guid]::NewGuid().ToString('N'))
+        $script:releaseArchive = Join-Path $TestDrive 'launcher-fixture.zip'
+        $script:launcherFailure = $Failure
+        $script:launchedContents = $null
+        $fixtureEntry = Join-Path $TestDrive 'Gonix.ps1'
+        Set-Content -LiteralPath $fixtureEntry -Value '# Local launcher fixture' -Encoding ASCII
+        Compress-Archive -LiteralPath $fixtureEntry -DestinationPath $script:releaseArchive -Force
+        $isolatedWorkspace = @'
+            $workspace = $script:releaseWorkspace
+            $tempDirectory = Get-Item -LiteralPath (Split-Path -Parent $workspace)
+            New-Item -ItemType Directory -Path $workspace | Out-Null
+'@
+        $workspaceBlock = '(?ms)^            \$systemTemp = .*?^            \$workspace = \$workspacePath\r?$'
+        $launcher | Should -Match $workspaceBlock
+        $inline = $launcher.Replace('if (-not $esAdmin) {', 'if ($false) {')
+        $inline = [regex]::Replace($inline, $workspaceBlock, [Text.RegularExpressions.MatchEvaluator]{ param($match) $isolatedWorkspace })
+        Mock Invoke-RestMethod {
+            @{
+                tag_name = 'v1.0.4'
+                assets = @(
+                    @{ name = 'gonix.zip'; browser_download_url = 'https://github.com/ggonn-arg/gonix/releases/download/v1.0.4/gonix.zip' }
+                    @{ name = 'gonix.zip.sha256'; browser_download_url = 'https://github.com/ggonn-arg/gonix/releases/download/v1.0.4/gonix.zip.sha256' }
+                )
+            }
+        }
+        Mock Invoke-WebRequest {
+            if ([string]$Uri -like '*.sha256') {
+                $digest = if ($script:launcherFailure -eq 'hash') { '0' * 64 }
+                else { (Get-FileHash -LiteralPath $script:releaseArchive -Algorithm SHA256).Hash }
+                Set-Content -LiteralPath $OutFile -Value "$digest  gonix.zip" -Encoding ASCII
+            }
+            else {
+                Copy-Item -LiteralPath $script:releaseArchive -Destination $OutFile
+                if ($script:launcherFailure -eq 'download') { throw 'Connection interrupted' }
+            }
+        }
+        Mock Read-Host { '' }
+        Mock Start-Process {
+            $entryPoint = [regex]::Match($ArgumentList[0], '-File "([^"]+)"').Groups[1].Value
+            $script:launchedContents = Get-Content -LiteralPath $entryPoint -Raw
+            [pscustomobject]@{ ExitCode = 23 }
+        }
+
+        $previousCode = $global:LASTEXITCODE
+        try {
+            $inline | Invoke-Expression
+            $global:LASTEXITCODE | Should -Be $ExpectedCode
+        }
+        finally { $global:LASTEXITCODE = $previousCode }
+
+        if ($Failure) {
+            Should -Invoke Start-Process -Times 0 -Exactly
+            Test-Path -LiteralPath (Join-Path $script:releaseWorkspace 'package') | Should -BeFalse
+        }
+        else {
+            Should -Invoke Start-Process -Times 1 -Exactly
+            $script:launchedContents | Should -Match '# Local launcher fixture'
+        }
+        Test-Path -LiteralPath $script:releaseWorkspace | Should -BeFalse
+    }
+
+    It 'previsualiza un cambio del registro sin aplicar ni guardar historial' {
+        Mock Get-TweakById {
+            [pscustomobject]@{
+                id = 'preview-test'; nombre = 'Preview'; tipo = 'registro'; riesgo = 'bajo'
+                cambios = @([pscustomobject]@{ ruta = $script:testKey; nombre = 'DryRunProbe'; valor = 2; tipoValor = 'DWord' })
+            }
+        }
+        Mock Get-RegState { [pscustomobject]@{ Existe = $true; Valor = 1; Tipo = 'DWord' } }
+        Mock Set-RegValue { throw 'DryRun wrote registry' }
+        Mock Write-History { throw 'DryRun wrote history' }
+
+        $plan = Get-GonixTweakPlan -Ids 'preview-test'
+        $plan.Estado | Should -Be 'Pendiente'
+        $plan.Cambios[0].ValorActual | Should -Be 1
+        $plan.Cambios[0].ValorPropuesto | Should -Be 2
+        Should -Invoke Set-RegValue -Times 0 -Exactly
+        Should -Invoke Write-History -Times 0 -Exactly
+    }
+
+    It 'restaura desde el cambio más nuevo y se detiene ante el primer error' {
+        Mock Read-History {
+            @(
+                [pscustomobject]@{ TweakId = 'oldest'; Lote = 'first' }
+                [pscustomobject]@{ TweakId = 'blocked'; Lote = 'second' }
+                [pscustomobject]@{ TweakId = 'newest'; Lote = 'third' }
+            )
+        }
+        Mock Invoke-HistoryUndoEntry { if ($Entrada.TweakId -eq 'blocked') { throw 'Blocked' } }
+        Mock Write-History { $script:remainingUndo = @($Lista.TweakId) }
+
+        $result = Undo-Lote -All
+        $result.Ok | Should -Be 1
+        $result.Fallos | Should -Be 1
+        $result.Total | Should -Be 3
+        ($script:remainingUndo -join ',') | Should -Be 'oldest,blocked'
+        Should -Invoke Invoke-HistoryUndoEntry -ParameterFilter { $Entrada.TweakId -eq 'oldest' } -Times 0 -Exactly
     }
 
     It 'no usa Invoke-Expression en los scripts activos' {
@@ -1415,7 +1688,7 @@ Describe 'Seguridad basica del proyecto' {
     }
 
     It 'conserva los temporales modificados en las últimas 24 horas' {
-        $cleanupRoot = Join-Path $env:GONIX_TEST_DATA_ROOT 'cleanup'
+        $cleanupRoot = Join-Path $script:GonixTestDataRoot 'cleanup'
         New-Item -ItemType Directory -Path $cleanupRoot -Force | Out-Null
         $oldFile = Join-Path $cleanupRoot 'old.tmp'
         $recentFile = Join-Path $cleanupRoot 'recent.tmp'

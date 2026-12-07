@@ -164,20 +164,27 @@ function Show-MainMenu {
         Write-MenuItem '0' 'Salir' 'DarkGray'
         Write-Host ''
         $op = Read-GonixInput '   Elegí una opción'
-        switch ($op) {
-            '1' { Show-ProfilesMenu }
-            '2' { Show-TweaksMenu }
-            '3' { Show-GamingAdvisor }
-            '4' { Show-ApplicationsMenu }
-            '5' { Show-HistoryMenu }
-            '6' { Show-UpdateMenu }
-            '7' { Show-MaintenanceMenu }
-            '8' { Show-RestorePointMenu }
-            '9' { Show-RevertedTweaksMenu }
-            'k' { Show-GonixSupport }
-            'l' { Show-LanguageMenu }
-            '0' { Write-Host (TF '   ¡Chau, {0}!' @([Environment]::UserName)) -ForegroundColor Cyan; return }
-            default { Write-Warn 'Opción inválida.'; Start-Sleep 1 }
+        try {
+            switch ($op) {
+                '1' { Show-ProfilesMenu }
+                '2' { Show-TweaksMenu }
+                '3' { Show-GamingAdvisor }
+                '4' { Show-ApplicationsMenu }
+                '5' { Show-HistoryMenu }
+                '6' { Show-UpdateMenu }
+                '7' { Show-MaintenanceMenu }
+                '8' { Show-RestorePointMenu }
+                '9' { Show-RevertedTweaksMenu }
+                'k' { Show-GonixSupport }
+                'l' { Show-LanguageMenu }
+                '0' { Write-Host (TF '   ¡Chau, {0}!' @([Environment]::UserName)) -ForegroundColor Cyan; return }
+                default { Write-Warn 'Opción inválida.'; Start-Sleep 1 }
+            }
+        }
+        catch {
+            Write-Fail (TF 'Error inesperado: {0}' @($_.Exception.Message))
+            Write-Log "MENU $op : $($_.Exception.Message)"
+            Wait-Enter
         }
     }
 }
@@ -419,6 +426,27 @@ function Format-WrappedLines {
 # ------------------------------------------------------------
 #  Perfiles
 # ------------------------------------------------------------
+function Export-GonixCustomProfile {
+    param($Profile)
+
+    $ids = @($Profile.tweaks)
+    foreach ($id in $ids) {
+        $tweak = Get-TweakById $id
+        Write-Host ("   {0} · {1}" -f $id, $tweak.nombre)
+    }
+    $query = (Read-GonixInput '   IDs que querés excluir, separados por coma (Enter para conservar todos)').Trim()
+    $excluded = @($query -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    if (@($excluded | Where-Object { $_ -notin $ids }).Count -gt 0) {
+        Write-Warn 'La selección incluye un ajuste que no está en el perfil.'
+        return
+    }
+    $path = (Read-GonixInput '   Ruta del archivo JSON nuevo (Enter para cancelar)').Trim()
+    if (-not $path) { return }
+    $selection = @($ids | Where-Object { $_ -notin $excluded })
+    $result = Export-GonixConfig -Path $path -Ids $selection
+    Write-Ok (TF 'Configuración exportada: {0} ({1} ajustes).' @($result.Path, $result.Tweaks))
+}
+
 function Show-ProfilesMenu {
     while ($true) {
         Write-Banner
@@ -433,14 +461,33 @@ function Show-ProfilesMenu {
             Write-Host ''
         }
         Write-MenuItem '0' 'Volver' 'DarkGray'
+        Write-Info 'C seguido del número guarda una copia personalizada (ej: C 2).'
+        Write-MenuItem 'I' 'Importar configuración'
         Write-Host ''
         $op = Read-GonixInput '   Elegí un perfil'
         if ([string]::IsNullOrWhiteSpace($op) -or $op -eq '0') { return }
+        if ($op.Trim() -eq 'i') {
+            try {
+                $path = (Read-GonixInput '   Ruta de la configuración JSON (Enter para cancelar)').Trim()
+                if ($path) { [void](Invoke-GonixConfigImport -Path $path) }
+            }
+            catch { Write-Fail $_.Exception.Message }
+            Wait-Enter
+            continue
+        }
+        $custom = $op -match '^\s*c\s+(\d{1,3})\s*$'
+        if ($custom) { $op = $Matches[1] }
         $n = 0
         if (-not [int]::TryParse($op, [ref]$n) -or $n -lt 1 -or $n -gt $script:Perfiles.Count) {
             Write-Warn 'Opción inválida.'; Start-Sleep 1; continue
         }
         $p = $script:Perfiles[$n - 1]
+        if ($custom) {
+            try { Export-GonixCustomProfile -Profile $p }
+            catch { Write-Fail $_.Exception.Message }
+            Wait-Enter
+            continue
+        }
         Invoke-TweakSet -Ids @($p.tweaks) -Titulo (TF 'Perfil: {0}' @($p.nombre)) -Descripcion $p.descripcion
         Write-Host ''
         Wait-Enter
@@ -460,6 +507,7 @@ function Show-TweaksMenu {
         Write-MenuItem '3' (TF 'Rendimiento y red ({0} tweaks)' @(@(Get-TweaksByCategory 'rendimiento').Count))
         Write-MenuItem '4' 'Desinstalar apps preinstaladas'
         Write-MenuItem '5' (TF 'ZONA DE PELIGRO ({0} tweaks avanzados)' @(@(Get-TweaksByCategory 'avanzado').Count)) 'Red'
+        Write-MenuItem 'B' 'Buscar ajustes'
         Write-MenuItem '0' 'Volver' 'DarkGray'
         Write-Host ''
         $op = Read-GonixInput '   Elegí una categoría'
@@ -470,6 +518,10 @@ function Show-TweaksMenu {
             '4' { Show-BloatwareMenu }
             '5' { Show-TweakCategory -Categoria 'avanzado' -Titulo 'ZONA DE PELIGRO' `
                     -Aviso "Pueden causar inestabilidad, calor o consumo excesivo. Solo para usuarios avanzados.`nCada cambio se puede deshacer desde el historial." }
+            'b' {
+                $query = (Read-GonixInput '   Nombre, descripción o identificador').Trim()
+                if ($query) { Show-TweakCategory -Titulo (TF 'Resultados de búsqueda: {0}' @($query)) -Query $query }
+            }
             '0' { return }
             default { Write-Warn 'Opción inválida.'; Start-Sleep 1 }
         }
@@ -477,13 +529,23 @@ function Show-TweaksMenu {
 }
 
 function Show-TweakCategory {
-    param([string]$Categoria, [string]$Titulo, [string]$Aviso = '')
+    param([string]$Categoria, [string]$Titulo, [string]$Aviso = '', [string]$Query)
     while ($true) {
         Write-Banner
         Write-Host (TF '   --- {0} ---' @((T $Titulo))) -ForegroundColor Magenta
         if ($Aviso) { foreach ($l in ($Aviso -split "`n")) { Write-Host ("   " + (T $l)) -ForegroundColor Yellow } }
         Write-Host ''
-        $lista = @(Get-TweaksByCategory $Categoria)
+        $lista = if ($Query) {
+            $pattern = '*' + [WildcardPattern]::Escape($Query) + '*'
+            @($script:Tweaks | Where-Object { $_.id -like $pattern -or $_.nombre -like $pattern -or $_.descripcion -like $pattern })
+        }
+        else { @(Get-TweaksByCategory $Categoria) }
+        $lista = @($lista | Where-Object { $null -ne $_ })
+        if ($lista.Count -eq 0) {
+            Write-Info 'No se encontraron ajustes.'
+            Wait-Enter
+            return
+        }
         for ($i = 0; $i -lt $lista.Count; $i++) {
             $t = $lista[$i]
             $e = Get-TweakAppliedState $t
@@ -495,7 +557,7 @@ function Show-TweakCategory {
         Write-Host ''
         Write-Info '[ON] aplicado   [  ] pendiente   [??] no se puede detectar'
         Write-Info 'Escribí números para activar o desactivar (ej: 1,3,5-7)  |  "d 3" = ver detalle del 3'
-        if ($Categoria -ne 'avanzado') { Write-Info '"A" = aplicar todos los pendientes de riesgo bajo' }
+        if ($Categoria -and $Categoria -ne 'avanzado') { Write-Info '"A" = aplicar todos los pendientes de riesgo bajo' }
         Write-Info 'Enter o 0 para volver'
         Write-Host ''
         $op = (Read-GonixInput '   Tu elección').Trim()
@@ -509,7 +571,7 @@ function Show-TweakCategory {
         }
 
         if ($op -match '^[aA]$') {
-            if ($Categoria -eq 'avanzado') { Write-Warn 'En la zona de peligro se elige de a uno.'; Start-Sleep 2; continue }
+            if (-not $Categoria -or $Categoria -eq 'avanzado') { Write-Warn 'Elegí los ajustes por número.'; continue }
             $ids = @($lista | Where-Object { $_.riesgo -eq 'bajo' } | ForEach-Object { $_.id })
             Invoke-TweakSet -Ids $ids -Titulo "${Titulo}: todos los de riesgo bajo"
             Write-Host ''; Wait-Enter
@@ -528,6 +590,7 @@ function Show-TweakCategory {
 #  Historial y deshacer
 # ------------------------------------------------------------
 function Show-HistoryMenu {
+    $filter = ''
     while ($true) {
         Write-Banner
         Write-Host (T '   --- Historial y deshacer ---') -ForegroundColor Magenta
@@ -536,6 +599,11 @@ function Show-HistoryMenu {
         if ($lotes.Count -eq 0) {
             Write-Info 'Todavía no hay cambios registrados.'
             Write-Host ''; Wait-Enter; return
+        }
+        if ($filter) {
+            $pattern = '*' + [WildcardPattern]::Escape($filter) + '*'
+            $lotes = @($lotes | Where-Object { $_.Fecha -like $pattern -or $_.Nombres -like $pattern })
+            if ($lotes.Count -eq 0) { Write-Info 'No hay cambios que coincidan con el filtro.' }
         }
         for ($i = 0; $i -lt $lotes.Count; $i++) {
             $l = $lotes[$i]
@@ -546,9 +614,22 @@ function Show-HistoryMenu {
         }
         Write-Host ''
         Write-Info 'Elegí el número a deshacer: se revierten todos los cambios de ese lote.'
+        Write-MenuItem 'F' 'Filtrar por fecha o ajuste'
+        Write-MenuItem 'R' 'Restaurar todos los cambios registrados'
         Write-Info 'Enter o 0 para volver.'
         $op = Read-GonixInput '   Tu elección'
         if ([string]::IsNullOrWhiteSpace($op) -or $op -eq '0') { return }
+        if ($op -eq 'f') {
+            $filter = (Read-GonixInput '   Fecha o ajuste (Enter para limpiar el filtro)').Trim()
+            continue
+        }
+        if ($op -eq 'r') {
+            if (-not (Confirm-Gonix '¿Revertir todos los cambios registrados por Gonix?')) { continue }
+            $all = Undo-Lote -All
+            Write-Info ("Revertidos: {0} de {1} cambios registrados." -f $all.Ok, $all.Total)
+            Wait-Enter
+            continue
+        }
         $n = 0
         if (-not [int]::TryParse($op, [ref]$n) -or $n -lt 1 -or $n -gt $lotes.Count) {
             Write-Warn 'Opción inválida.'; Start-Sleep 1; continue

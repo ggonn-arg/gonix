@@ -1,0 +1,7 @@
+# Código de conducta
+
+Tratamos a las personas con respeto, damos feedback concreto y aceptamos diferencias de experiencia, identidad y opinión. Las decisiones técnicas se discuten sobre el trabajo y sus efectos.
+
+El acoso, los insultos, las amenazas, la discriminación, el contenido sexual no solicitado y la publicación de datos personales sin consentimiento son conductas inaceptables en los espacios del proyecto.
+
+Para reportar una infracción, pedí un contacto privado al mantenedor de [Gonix](https://github.com/ggonn-arg/gonix) o usá los mecanismos de reporte de GitHub. Evitá publicar datos personales en el issue. El mantenedor puede pedir aclaraciones, retirar contenido o restringir la participación según la gravedad y la reincidencia.

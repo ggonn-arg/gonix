@@ -3,24 +3,46 @@ name: Gonix tests
 on:
   push:
   pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
-  pester:
+  catalog:
     runs-on: windows-latest
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate catalog and profiles
+        shell: pwsh
+        run: ./tools/Test-GonixCatalog.ps1
+      - name: Check generated catalog
+        run: node tools/build-chat-catalog.cjs --check
+
+  pester:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Install Pester
-        shell: pwsh
+        shell: ${{ matrix.shell }}
         run: Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
 
       - name: Install PSScriptAnalyzer
-        shell: pwsh
+        shell: ${{ matrix.shell }}
         run: Install-Module PSScriptAnalyzer -RequiredVersion 1.23.0 -Scope CurrentUser -Force -SkipPublisherCheck
 
       - name: Analyze PowerShell scripts
-        shell: pwsh
+        shell: ${{ matrix.shell }}
         run: |
           $issues = @(Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error)
           if ($issues.Count -gt 0) {
@@ -29,5 +51,21 @@ jobs:
           }
 
       - name: Run Pester
-        shell: pwsh
-        run: Invoke-Pester -Path ./Tests/Gonix.Tests.ps1 -Output Detailed
+        shell: ${{ matrix.shell }}
+        run: |
+          $config = New-PesterConfiguration
+          $config.Run.Path = './Tests/Gonix.Tests.ps1'
+          $config.Run.PassThru = $true
+          $config.Output.Verbosity = 'Detailed'
+          $config.CodeCoverage.Enabled = $true
+          $config.CodeCoverage.Path = @('./lib/*.ps1','./Gonix.ps1','./Lanzador.ps1')
+          $config.CodeCoverage.OutputPath = './coverage.xml'
+          $result = Invoke-Pester -Configuration $config
+          if ($result.Result -ne 'Passed' -or $result.PassedCount -eq 0) { exit 1 }
+
+      - name: Upload Pester coverage
+        if: ${{ !cancelled() && hashFiles('coverage.xml') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-${{ matrix.shell }}
+          path: coverage.xml
