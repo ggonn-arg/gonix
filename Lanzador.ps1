@@ -26,43 +26,25 @@ param(
             [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
         $repo = 'ggonn-arg/gonix'
-        $apiUrl = if ($ReleaseTag) { "https://api.github.com/repos/$repo/releases/tags/$ReleaseTag" }
-        else { "https://api.github.com/repos/$repo/releases/latest" }
         $powershellExe = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
 
         $workspace = $null
         try {
-            try {
-                $release = Invoke-RestMethod -Uri $apiUrl -Headers @{
-                    Accept = 'application/vnd.github+json'
-                    'User-Agent' = 'Gonix'
+            $tag = $ReleaseTag
+            if (-not $tag) {
+                $redirectErrors = @()
+                $latest = Invoke-WebRequest -Uri "https://github.com/$repo/releases/latest/download/gonix.zip" `
+                    -UseBasicParsing -Method Head -MaximumRedirection 0 -TimeoutSec 20 `
+                    -ErrorAction SilentlyContinue -ErrorVariable redirectErrors
+                $location = if ($latest) { $latest.Headers['Location'] | Select-Object -First 1 }
+                elseif ($redirectErrors) { $redirectErrors[0].Exception.Response.Headers.Location }
+                $prefix = [regex]::Escape("https://github.com/$repo/releases/download/")
+                if ([string]$location -notmatch "^${prefix}(v[0-9]+\.[0-9]+\.[0-9]+)/gonix\.zip$") {
+                    throw 'No se pudo identificar la última versión estable de Gonix en GitHub Releases.'
                 }
+                $tag = $Matches[1]
             }
-            catch {
-                if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) {
-                    throw 'No hay un Release publicado de Gonix. El lanzador requiere un Release con gonix.zip y su SHA-256.'
-                }
-                throw
-            }
-
-            $zipAsset = @($release.assets | Where-Object { $_.name -ceq 'gonix.zip' }) | Select-Object -First 1
-            $checksumAsset = @($release.assets | Where-Object { $_.name -ceq 'gonix.zip.sha256' }) | Select-Object -First 1
-            if (-not $zipAsset -or -not $checksumAsset) {
-                throw "El Release '$($release.tag_name)' no contiene gonix.zip y gonix.zip.sha256."
-            }
-            if (($ReleaseTag -and $release.tag_name -cne $ReleaseTag) -or
-                (-not $ReleaseTag -and $release.tag_name -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$')) {
-                throw 'GitHub no devolvió el tag de versión solicitado.'
-            }
-            foreach ($asset in @($zipAsset, $checksumAsset)) {
-                $uri = [Uri]$asset.browser_download_url
-                $assetPath = "/$repo/releases/download/$($release.tag_name)/$($asset.name)"
-                if ($uri.Scheme -cne 'https' -or $uri.Host -cne 'github.com' -or
-                    -not $uri.IsDefaultPort -or $uri.UserInfo -or $uri.Query -or $uri.Fragment -or
-                    $uri.AbsolutePath -ne $assetPath) {
-                    throw "GitHub devolvió una URL de descarga no válida para '$($asset.name)'."
-                }
-            }
+            $assetBase = "https://github.com/$repo/releases/download/$tag"
 
             $systemTemp = Join-Path ([Environment]::GetFolderPath('Windows')) 'Temp'
             $tempDirectory = Get-Item -LiteralPath $systemTemp -Force
@@ -82,8 +64,8 @@ param(
             $zip = Join-Path $workspace 'gonix.zip'
             $checksumFile = Join-Path $workspace 'gonix.zip.sha256'
             $base = Join-Path $workspace 'package'
-            Invoke-WebRequest -Uri $zipAsset.browser_download_url -OutFile $zip -UseBasicParsing
-            Invoke-WebRequest -Uri $checksumAsset.browser_download_url -OutFile $checksumFile -UseBasicParsing
+            Invoke-WebRequest -Uri "$assetBase/gonix.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 60
+            Invoke-WebRequest -Uri "$assetBase/gonix.zip.sha256" -OutFile $checksumFile -UseBasicParsing -TimeoutSec 30
 
             $checksum = Get-Content -LiteralPath $checksumFile -Raw -Encoding ASCII
             if ($checksum -notmatch '^\s*([A-Fa-f0-9]{64})\s+\*?gonix\.zip\s*$') {
@@ -98,17 +80,17 @@ param(
                 if (-not (Test-Path -LiteralPath $gh -PathType Leaf)) {
                     throw 'Instalá GitHub CLI en Program Files o verificá el ZIP manualmente según el README.'
                 }
-                & $gh attestation verify $zip --repo $repo --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$($release.tag_name)"
+                & $gh attestation verify $zip --repo $repo --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag"
                 if ($LASTEXITCODE -ne 0) { throw 'No se pudo verificar la procedencia del paquete.' }
             }
 
             Expand-Archive -LiteralPath $zip -DestinationPath $base -Force
             $entryPoint = Join-Path $base 'Gonix.ps1'
             if (-not (Test-Path -LiteralPath $entryPoint -PathType Leaf)) {
-                throw "El Release '$($release.tag_name)' no contiene Gonix.ps1 en la raíz del paquete."
+                throw "El Release '$tag' no contiene Gonix.ps1 en la raíz del paquete."
             }
 
-            Write-Host "  Ejecutando Gonix desde el Release $($release.tag_name) (SHA-256 verificado)..." -ForegroundColor Cyan
+            Write-Host "  Ejecutando Gonix desde el Release $tag (SHA-256 verificado)..." -ForegroundColor Cyan
             $argumentos = '-NoProfile -File "{0}"' -f $entryPoint
             $proceso = Start-Process -FilePath $powershellExe -ArgumentList $argumentos -NoNewWindow -Wait -PassThru
             return $proceso.ExitCode

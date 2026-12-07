@@ -37,7 +37,7 @@ jobs:
       - name: Prepare site
         shell: bash
         run: |
-          cp Lanzador.ps1 docs/win.txt
+          sed '1s/^\xEF\xBB\xBF//' Lanzador.ps1 > docs/win.txt
           node tools/build-chat-catalog.cjs
 
       - name: Configure Pages
