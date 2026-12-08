@@ -256,6 +256,16 @@ La comparación informa diferencias de memoria y carga de CPU entre dos lecturas
 
 `-RestoreAll` pide confirmación y revierte las entradas del historial desde la más reciente. Si encuentra un error, conserva la entrada y las anteriores para otro intento. También está disponible con **R** en **Historial y deshacer**.
 
+En la versión en desarrollo, Gonix guarda una entrada pendiente antes de aplicar ajustes del registro, cambiar funciones opcionales de Windows o pasar servicios del catálogo a inicio manual. Si el programa se cierra, al abrirlo de nuevo registra el cambio si encuentra el estado esperado. Si el estado sigue como antes, limpia la entrada pendiente. Si encuentra otro estado, lo conserva y pide confirmación antes de descartar la entrada. Si Windows indica que hay una función pendiente de reinicio, Gonix conserva la entrada hasta que se pueda comprobar el resultado.
+
+Gonix también puede recuperar el duplicado de **Máximo rendimiento** si el programa se cierra antes de activarlo. La recuperación lo agrega al historial y conserva el plan activo. Si luego elegiste otro plan, deshacer retira el duplicado y conserva tu selección.
+
+Para **Core Parking**, Gonix guarda el valor original con corriente alterna en el plan que modificó. Tras una interrupción, verifica ese plan antes de registrar el cambio. Si elegiste otro plan, deshacer restaura el valor en el plan original y conserva el plan que estás usando.
+
+Al aplicar **DNS de Cloudflare**, Gonix guarda el modo IPv4 original de cada adaptador físico activo. Si la aplicación se interrumpe, al volver a abrir Gonix registra los adaptadores que quedaron con la configuración esperada. Al deshacer, vuelve al DNS automático o a las direcciones fijas originales. Si cambiaste el DNS por tu cuenta después de aplicar el ajuste, Gonix conserva tu configuración.
+
+La reparación de **Windows Update** muestra los servicios que se van a detener y las rutas de las carpetas que se van a renombrar antes de pedir confirmación. Gonix guarda el estado original de cada servicio antes de detenerlo y reintenta los pendientes al volver a abrir. Las carpetas ya renombradas quedan como `.old-…` para que Windows regenere las originales.
+
 En **Perfiles**, escribí **C** y el número del perfil para guardar una copia con las exclusiones que elijas. Podés simular ese JSON con `-DryRun -ImportConfig` o abrirlo con **I** en el mismo menú.
 
 Para automatizar una importación validada, ejecutá `.\Gonix.ps1 -ImportConfig .\mi-config.json -NonInteractive` desde una consola que ya tenga permisos de administrador. Admite riesgo bajo y medio y omite el diálogo de confirmación y de punto de restauración. Comprobá el código de salida para detectar un fallo o una aplicación parcial.

@@ -105,56 +105,156 @@ function Repair-NetworkFull {
     }
 }
 
-function Reset-WindowsUpdateComponents {
-    Write-Info 'Esto renombra SoftwareDistribution y catroot2 para que Windows los regenere.'
-    if (-not (Confirm-Gonix '¿Continuar?')) { Write-Warn 'Cancelado.'; return }
+function Get-GonixWindowsUpdateServices {
+    'wuauserv', 'cryptSvc', 'bits', 'msiserver'
+}
 
-    $servicios = 'wuauserv', 'cryptSvc', 'bits', 'msiserver'
-    $activos = [ordered]@{}
-    $fallos = New-Object System.Collections.Generic.List[string]
-    $stamp = Get-Date -Format 'yyyyMMddHHmmssfff'
-    try {
-        foreach ($s in $servicios) {
-            $servicio = Get-Service -Name $s -ErrorAction Stop
-            if ($servicio.Status -eq 'Stopped') { continue }
-            if ($servicio.Status -notin 'Running', 'Paused') {
-                throw "El servicio '$s' está en estado '$($servicio.Status)'."
-            }
-            $activos[$s] = $servicio.Status
-            Stop-Service -Name $s -ErrorAction Stop
+function Save-GonixWindowsUpdateRecovery {
+    param([string]$Path, [object[]]$Services)
+    if ($Services.Count) {
+        Write-GonixProtectedJson -Path $Path -Data @{ Version = 1; Servicios = $Services }
+    }
+    else { Remove-Item -LiteralPath $Path -Force -ErrorAction Stop }
+}
+
+function Resolve-GonixWindowsUpdateRepair {
+    $path = Get-GonixPendingWindowsUpdatePath
+    if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
+    Invoke-WithHistoryLock {
+        if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
+        if (-not (Test-GonixTrustedHistoryOwner -Path $path)) { throw 'El registro de recuperación no es de confianza.' }
+        $pending = Read-JsonObject -Ruta $path
+        if ($pending.Version -ne 1 -or $pending.Servicios -isnot [array] -or -not $pending.Servicios.Count) {
+            throw 'El registro de recuperación de Windows Update tiene un formato inválido.'
         }
-        foreach ($d in @((Join-Path $env:windir 'SoftwareDistribution'), (Join-Path $env:windir 'System32\catroot2'))) {
+        $services = @(Get-GonixWindowsUpdateServices)
+        $remaining = @($pending.Servicios)
+        $seen = @{}
+        foreach ($saved in $remaining) {
+            if ($saved.Nombre -isnot [string] -or $saved.Nombre -cnotin $services -or $seen.ContainsKey($saved.Nombre) -or
+                $saved.Estado -cnotin 'Running', 'Paused' -or $saved.RestaurandoPausa -isnot [bool] -or
+                ($saved.RestaurandoPausa -and $saved.Estado -cne 'Paused')) {
+                throw 'El registro de recuperación de Windows Update contiene un servicio o estado inválido.'
+            }
+            $seen[$saved.Nombre] = $true
+        }
+
+        $errors = @(foreach ($name in 'cryptSvc', 'bits', 'wuauserv', 'msiserver') {
+            $saved = $remaining | Where-Object Nombre -CEQ $name
+            if (-not $saved) { continue }
             try {
-                if (Test-Path -LiteralPath $d -ErrorAction Stop) {
-                    Rename-Item -LiteralPath $d -NewName ((Split-Path $d -Leaf) + ".old-$stamp") -ErrorAction Stop
-                    Write-Ok (TF '{0} renombrada.' @((Split-Path $d -Leaf)))
+                $state = [string](Get-Service -Name $name -ErrorAction Stop).Status
+                if ($state -eq 'Stopped') {
+                    if ($saved.Estado -eq 'Paused' -and -not $saved.RestaurandoPausa) {
+                        $next = @($remaining | Where-Object Nombre -CNE $name) + @(
+                            [pscustomobject]@{ Nombre = $name; Estado = 'Paused'; RestaurandoPausa = $true }
+                        )
+                        Save-GonixWindowsUpdateRecovery -Path $path -Services $next
+                        $remaining = $next
+                        $saved = $remaining[-1]
+                    }
+                    Start-Service -Name $name -ErrorAction Stop
+                    $state = [string](Get-Service -Name $name -ErrorAction Stop).Status
+                }
+                if ($state -eq 'Running' -and $saved.RestaurandoPausa) {
+                    Suspend-Service -Name $name -ErrorAction Stop
+                    $state = [string](Get-Service -Name $name -ErrorAction Stop).Status
+                }
+                if ($state -ne $saved.Estado) {
+                    if ($state -notin 'Running', 'Paused' -or $saved.RestaurandoPausa) {
+                        throw "Windows no confirmó el estado '$($saved.Estado)' (estado actual: '$state')."
+                    }
+                    Write-Warn (TF "El servicio '{0}' cambió fuera de la reparación. Se conservó su estado actual." @($name))
+                }
+                $next = @($remaining | Where-Object Nombre -CNE $name)
+                Save-GonixWindowsUpdateRecovery -Path $path -Services $next
+                $remaining = $next
+            }
+            catch { "No se pudo restaurar el servicio '$name': $($_.Exception.Message)" }
+        })
+        if ($errors.Count) { throw ($errors -join [Environment]::NewLine) }
+        return $true
+    }
+}
+
+function Reset-WindowsUpdateComponents {
+    Invoke-WithHistoryLock {
+        $failures = [Collections.Generic.List[string]]::new()
+        $attempted = @()
+        try {
+            if (Resolve-GonixWindowsUpdateRepair) {
+                Write-Info 'Se recuperaron los servicios de una reparación interrumpida de Windows Update.'
+            }
+            $services = @(foreach ($name in Get-GonixWindowsUpdateServices) {
+                $state = [string](Get-Service -Name $name -ErrorAction Stop).Status
+                if ($state -notin 'Stopped', 'Running', 'Paused') { throw "El servicio '$name' está en estado '$state'." }
+                [pscustomobject]@{ Nombre = $name; Estado = $state; RestaurandoPausa = $false }
+            })
+            $stamp = (Get-Date -Format 'yyyyMMddHHmmssfff') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+            $folders = @(foreach ($relative in 'SoftwareDistribution', 'System32\catroot2') {
+                $directory = Join-Path $env:windir $relative
+                if (Test-Path -LiteralPath $directory -PathType Container -ErrorAction Stop) {
+                    [pscustomobject]@{ Ruta = $directory; Nuevo = (Split-Path $directory -Leaf) + ".old-$stamp" }
+                }
+            })
+            Write-Info 'Esto renombra SoftwareDistribution y catroot2 para que Windows los regenere.'
+            foreach ($service in $services) {
+                if ($service.Estado -ne 'Stopped') {
+                    Write-Info (TF "Detener y restaurar el servicio '{0}' (estado actual: {1})." @($service.Nombre, $service.Estado))
                 }
             }
-            catch { $fallos.Add((TF 'No se pudo renombrar {0}: {1}' @((Split-Path $d -Leaf), $_.Exception.Message))) }
-        }
-    }
-    catch { $fallos.Add($_.Exception.Message) }
-    finally {
-        foreach ($s in @('cryptSvc', 'bits', 'wuauserv', 'msiserver')) {
-            if (-not $activos.Contains($s)) { continue }
-            try {
-                $servicio = Get-Service -Name $s -ErrorAction Stop
-                if ($servicio.Status -eq $activos[$s]) { continue }
-                Start-Service -Name $s -ErrorAction Stop
-                if ($activos[$s] -eq 'Paused') { Suspend-Service -Name $s -ErrorAction Stop }
+            foreach ($folder in $folders) {
+                Write-Info (TF "Renombrar '{0}' a '{1}'." @($folder.Ruta, $folder.Nuevo))
             }
-            catch { $fallos.Add("No se pudo restaurar el servicio '$s': $($_.Exception.Message)") }
+            if (-not $folders.Count) {
+                Write-Info 'No hay carpetas de Windows Update para renombrar.'
+                return
+            }
+            if (-not (Confirm-Gonix '¿Continuar?')) { Write-Warn 'Cancelado.'; return }
+
+            $journalPath = Get-GonixPendingWindowsUpdatePath
+            foreach ($service in $services) {
+                if ([string](Get-Service -Name $service.Nombre -ErrorAction Stop).Status -ne $service.Estado) {
+                    throw "El servicio '$($service.Nombre)' cambió de estado después de la vista previa."
+                }
+                if ($service.Estado -eq 'Stopped') { continue }
+                $attempted += $service
+                Save-GonixWindowsUpdateRecovery -Path $journalPath -Services $attempted
+                Stop-Service -Name $service.Nombre -ErrorAction Stop
+                if ((Get-Service -Name $service.Nombre -ErrorAction Stop).Status -ne 'Stopped') {
+                    throw "Windows no confirmó la detención de '$($service.Nombre)'."
+                }
+            }
+            foreach ($service in $services) {
+                if ((Get-Service -Name $service.Nombre -ErrorAction Stop).Status -ne 'Stopped') {
+                    throw "El servicio '$($service.Nombre)' volvió a iniciarse antes de que se renombraran las carpetas."
+                }
+            }
+            foreach ($folder in $folders) {
+                try {
+                    Rename-Item -LiteralPath $folder.Ruta -NewName $folder.Nuevo -ErrorAction Stop
+                    Write-Ok (TF '{0} renombrada.' @((Split-Path $folder.Ruta -Leaf)))
+                }
+                catch { $failures.Add((TF 'No se pudo renombrar {0}: {1}' @((Split-Path $folder.Ruta -Leaf), $_.Exception.Message))) }
+            }
         }
-    }
-    if ($fallos.Count -gt 0) {
-        foreach ($fallo in $fallos) {
-            Write-Fail $fallo
-            Write-Log "WU FALLO: $fallo"
+        catch { $failures.Add($_.Exception.Message) }
+        finally {
+            if ($attempted.Count) {
+                try { [void](Resolve-GonixWindowsUpdateRepair) }
+                catch { $failures.Add($_.Exception.Message) }
+            }
         }
-        return
+        if ($failures.Count) {
+            foreach ($failure in $failures) {
+                Write-Fail $failure
+                Write-Log "WU FALLO: $failure"
+            }
+            return
+        }
+        Write-Ok 'Componentes de Windows Update reiniciados.'
+        Write-Log 'WU: componentes reiniciados'
     }
-    Write-Ok 'Componentes de Windows Update reiniciados.'
-    Write-Log 'WU: componentes reiniciados'
 }
 
 function Get-GonixOptionalFeatureDefinitions {
@@ -256,31 +356,54 @@ function Invoke-GonixOptionalFeatureChange {
         return [pscustomobject]@{ Changed = $false; RestartNeeded = $false }
     }
 
-    Start-Lote
-    $operacion = Set-GonixOptionalFeatureState -FeatureName $FeatureName -State $estadoNuevo
-    $reinicio = $false
-    if ($operacion -and $operacion.PSObject.Properties['RestartNeeded']) {
-        $reinicio = [bool]$operacion.RestartNeeded
-    }
-    Add-History @{
-        Tipo = 'windows-feature'
-        TweakId = "windows-feature:$FeatureName"
-        Nombre = $Nombre
-        FeatureName = $FeatureName
-        EstadoAnterior = $estadoAnterior
-        EstadoNuevo = $estadoNuevo
-    }
-    try { Save-History }
-    catch {
-        $errorHistorial = $_.Exception.Message
-        try {
-            [void](Set-GonixOptionalFeatureState -FeatureName $FeatureName -State $estadoAnterior)
+    $reinicio = Invoke-WithHistoryLock {
+        Start-Lote
+        $actual = [string](Get-WindowsOptionalFeature -Online -FeatureName $FeatureName -ErrorAction Stop).State
+        if ($actual -ne $estadoAnterior) { throw "El estado de '$Nombre' cambió después de la confirmación." }
+        $entry = @{
+            Tipo = 'windows-feature'
+            OperacionId = [guid]::NewGuid().ToString('N')
+            Lote = $script:LoteActual
+            Fecha = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+            TweakId = "windows-feature:$FeatureName"
+            Nombre = $Nombre
+            FeatureName = $FeatureName
+            EstadoAnterior = $estadoAnterior
+            EstadoNuevo = $estadoNuevo
+        }
+        Test-HistoryEntryMatchesCatalog -Entrada $entry
+        $path = Get-GonixPendingFeaturePath
+        Write-GonixProtectedJson -Path $path -Data @{ Version = 1; Entrada = $entry }
+        $operation = Set-GonixOptionalFeatureState -FeatureName $FeatureName -State $estadoNuevo
+        Add-History $entry
+        try { Save-History }
+        catch {
+            $historyError = $_.Exception.Message
+            # The journal owns this entry even when the rollback cannot complete.
             $script:Pendientes.Clear()
+            $script:HistorySaveFailed = $false
+            try {
+                $current = [string](Get-WindowsOptionalFeature -Online -FeatureName $FeatureName -ErrorAction Stop).State
+                $scheduled = if ($estadoNuevo -eq 'Enabled') { 'EnablePending' } else { 'DisablePending' }
+                if ($current -in $estadoNuevo, $scheduled) {
+                    [void](Set-GonixOptionalFeatureState -FeatureName $FeatureName -State $estadoAnterior)
+                    $current = [string](Get-WindowsOptionalFeature -Online -FeatureName $FeatureName -ErrorAction Stop).State
+                }
+                if ($current -ne $estadoAnterior) { throw "Estado actual: '$current'." }
+                Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+            }
+            catch {
+                throw "No se pudo guardar el historial ($historyError). Se conservó la recuperación pendiente de '$Nombre': $($_.Exception.Message)"
+            }
+            throw "No se pudo guardar el historial ($historyError); '$Nombre' quedó en su estado anterior."
+        }
+        try {
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
         }
         catch {
-            throw "No se pudo guardar el historial ($errorHistorial) ni restaurar '$Nombre' ($($_.Exception.Message)). Revisá la función en Características de Windows."
+            Write-Log ('FUNCION WINDOWS {0}: el historial se guardó y queda pendiente retirar el registro de recuperación.' -f $FeatureName)
         }
-        throw "No se pudo guardar el historial ($errorHistorial); se restauró el estado anterior de '$Nombre'."
+        [bool]$operation.RestartNeeded
     }
     Write-Log ('FUNCION WINDOWS {0}: {1} -> {2}' -f $FeatureName, $estadoAnterior, $estadoNuevo)
     Write-Ok (TF "Se solicitó {0} '{1}'." @($verbo, $Nombre))
