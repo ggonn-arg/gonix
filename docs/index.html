@@ -2,7 +2,7 @@
 <html lang="es-AR">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bu5my10CPZt7n16sslY9yzhTKd5Df6mHdVw6ckyGjR0=' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://www.googletagmanager.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bu5my10CPZt7n16sslY9yzhTKd5Df6mHdVw6ckyGjR0=' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://www.googletagmanager.com; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="kxstQMWJAPJjQrCWa3L3jExdycDLS_PRyDK2rKG0teQ">
@@ -18,7 +18,7 @@
   <meta property="og:url" content="https://ggonn-arg.github.io/gonix/">
   <link rel="canonical" href="https://ggonn-arg.github.io/gonix/">
   <link rel="icon" href="./favicon.svg?v=ayuda" type="image/svg+xml">
-  <link rel="stylesheet" href="./site.css?v=catalogo">
+  <link rel="stylesheet" href="./site.css?v=estadisticas">
   <script defer src="./chat-catalog.js"></script>
   <script defer src="./site.js?v=catalogo"></script>
   <script defer src="./shader.js?v=logo"></script>
@@ -26,6 +26,7 @@
   <title>Gonix | Configurá Windows 11 a tu medida</title>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Gonix","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 11, Windows 10","url":"https://ggonn-arg.github.io/gonix/","description":"Ajustes, perfiles, WinGet e historial de cambios desde PowerShell.","softwareHelp":"https://github.com/ggonn-arg/gonix/blob/main/README.md"}</script>
   <script defer src="./analytics.js"></script>
+  <script defer src="./stats.js"></script>
 </head>
 <body>
   <div class="page-scene" aria-hidden="true">
@@ -75,6 +76,34 @@
         <figcaption class="visually-hidden">Una tecla de terminal con el nombre GONIX se disuelve en una matriz de puntos.</figcaption>
       </figure>
 
+    </section>
+
+    <section class="frame stats" aria-labelledby="stats-title">
+      <div class="section-heading">
+        <h2 id="stats-title">Gonix en números</h2>
+      </div>
+      <dl class="stats-grid" id="github-stats">
+        <div class="stats-card">
+          <dt><span aria-hidden="true">↓</span> Descargas</dt>
+          <dd id="stats-downloads">No disponible</dd>
+        </div>
+        <div class="stats-card">
+          <dt><span aria-hidden="true">☆</span> Estrellas</dt>
+          <dd id="stats-stars">No disponible</dd>
+        </div>
+        <div class="stats-card">
+          <dt><span aria-hidden="true">⑂</span> Forks</dt>
+          <dd id="stats-forks">No disponible</dd>
+        </div>
+        <div class="stats-card">
+          <dt><span aria-hidden="true">↗</span> Última versión estable</dt>
+          <dd id="stats-version">No disponible</dd>
+        </div>
+      </dl>
+      <div class="stats-meta">
+        <p>Datos oficiales de <a href="https://github.com/ggonn-arg/gonix">GitHub <span aria-hidden="true">↗</span></a> · Actualización automática</p>
+        <p id="stats-status" role="status"></p>
+      </div>
     </section>
 
     <section class="workflows" id="funciones" aria-labelledby="features-title">
