@@ -2,6 +2,8 @@
 <html lang="es-AR">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bu5my10CPZt7n16sslY9yzhTKd5Df6mHdVw6ckyGjR0=' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://www.googletagmanager.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="kxstQMWJAPJjQrCWa3L3jExdycDLS_PRyDK2rKG0teQ">
   <meta name="description" content="Configurá y mantené Windows 11 con Gonix. Ajustes, perfiles, WinGet e historial de cambios desde PowerShell.">
@@ -10,6 +12,9 @@
   <meta property="og:locale" content="es_AR">
   <meta property="og:title" content="Gonix | Configurá Windows a tu medida">
   <meta property="og:description" content="Perfiles, aplicaciones y mantenimiento de Windows desde PowerShell.">
+  <meta property="og:image" content="https://ggonn-arg.github.io/gonix/hero-gonix.jpg">
+  <meta property="og:image:alt" content="Tecla azul con símbolo de terminal">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:url" content="https://ggonn-arg.github.io/gonix/">
   <link rel="canonical" href="https://ggonn-arg.github.io/gonix/">
   <link rel="icon" href="./favicon.svg?v=ayuda" type="image/svg+xml">
@@ -18,7 +23,9 @@
   <script defer src="./site.js?v=catalogo"></script>
   <script defer src="./shader.js?v=logo"></script>
   <script defer src="./chat.js?v=catalogo2"></script>
-  <title>Gonix | Configurá Windows a tu medida</title>
+  <title>Gonix | Configurá Windows 11 a tu medida</title>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Gonix","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 11, Windows 10","url":"https://ggonn-arg.github.io/gonix/","description":"Ajustes, perfiles, WinGet e historial de cambios desde PowerShell.","softwareHelp":"https://github.com/ggonn-arg/gonix/blob/main/README.md"}</script>
+  <script defer src="./analytics.js"></script>
 </head>
 <body>
   <div class="page-scene" aria-hidden="true">
@@ -185,6 +192,13 @@
     <a class="wordmark" href="./"><img class="mark" src="./favicon.svg?v=ayuda" width="33" height="33" alt="">gonix</a>
     <span>Software libre bajo licencia MIT.</span>
     <a href="https://github.com/ggonn-arg/gonix">GitHub <span aria-hidden="true">↗</span></a>
+    <button id="analytics-settings" class="pill" type="button" aria-controls="analytics-consent" aria-expanded="false" hidden>Preferencias de estadísticas</button>
+    <section id="analytics-consent" hidden aria-label="Preferencias de privacidad">
+      <p>Gonix usa Google Analytics, con tu permiso, para medir visitas e interacciones mediante cookies. Podés cambiar tu elección aquí.</p>
+      <p><a href="https://github.com/ggonn-arg/gonix/blob/main/PRIVACY.md#sitio-web">Privacidad de Gonix</a> · <a href="https://policies.google.com/technologies/partner-sites?hl=es">Cómo Google utiliza los datos</a></p>
+      <button id="analytics-accept" class="pill" type="button">Aceptar estadísticas</button>
+      <button id="analytics-reject" class="pill" type="button">Rechazar estadísticas</button>
+    </section>
   </footer>
   <button class="chat-launch" type="button" aria-expanded="false" aria-controls="gonix-chat" hidden>
     <span aria-hidden="true">?</span> Ayuda
