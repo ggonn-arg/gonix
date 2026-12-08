@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)]
     [string]$PackagePath,
     [Parameter(Mandatory)]
-    [string]$ExpectedReleaseTag
+    [string]$ExpectedReleaseTag,
+    [switch]$RequireDefender
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,6 +20,13 @@ $env:GONIX_CI_LAUNCHER_RESULT = Join-Path $testRoot 'result.json'
 $latestAsset = 'https://github.com/ggonn-arg/gonix/releases/latest/download/gonix.zip'
 $releaseAssets = "https://github.com/ggonn-arg/gonix/releases/download/$expectedReleaseTag"
 $download = @{ Directory = $null }
+
+function Invoke-RestMethod {
+    param([string]$Uri)
+    if ($Uri -cne 'https://ggonn-arg.github.io/gonix/win.txt') { throw "Unexpected launcher URL: $Uri" }
+    # GitHub Pages publishes the launcher without a UTF-8 BOM.
+    [IO.File]::ReadAllText($launcher, [Text.Encoding]::UTF8)
+}
 
 # Substitute just the release metadata and byte transfer. The launcher creates and
 # deletes its real protected workspace, checks the hash and starts Windows PowerShell.
@@ -67,6 +75,9 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
         $defenderState = "antivirus=$($defender.AntivirusEnabled), real-time=$($defender.RealTimeProtectionEnabled)"
     }
     catch { Write-Warning 'Microsoft Defender status is unavailable on this runner.' }
+    if ($RequireDefender -and (-not $defender.AntivirusEnabled -or -not $defender.RealTimeProtectionEnabled)) {
+        throw 'This test requires active Microsoft Defender antivirus and real-time protection.'
+    }
     Write-Host "Microsoft Defender: $defenderState"
 
     $started = Get-Date
@@ -74,7 +85,7 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
         & $launcher -ReleaseTag $ExpectedReleaseTag
     }
     else {
-        Get-Content -LiteralPath $launcher -Raw -Encoding UTF8 | Invoke-Expression
+        irm https://ggonn-arg.github.io/gonix/win.txt | iex
     }
     if ($LASTEXITCODE -ne 0) { throw "Gonix returned exit code $LASTEXITCODE." }
     if (-not $download.Directory -or (Test-Path -LiteralPath $download.Directory)) {
@@ -120,6 +131,10 @@ $plan | Set-Content -LiteralPath $env:GONIX_CI_LAUNCHER_RESULT -Encoding UTF8
         }
     }
 
+    if ($RequireDefender -and ($scanStatus -ne 'completed' -or $defenderDetections -eq 'unavailable')) {
+        throw 'The Defender scan or the detection history could not be verified.'
+    }
+    Write-Host "Windows build: $([Environment]::OSVersion.Version)"
     Write-Host 'Gonix launcher reached the packaged engine and returned the expected preview.'
     Write-Host "Matching Defender detections: $defenderDetections"
     if ($env:GITHUB_STEP_SUMMARY) {

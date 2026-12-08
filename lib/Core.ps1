@@ -208,62 +208,15 @@ $script:Acciones = @{
 
     'dns-cloudflare' = @{
         Test  = {
-            $ads = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
-            if ($ads.Count -eq 0) { return $null }
-            foreach ($a in $ads) {
-                $dns = @((Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4).ServerAddresses)
-                if (($dns -join ',') -ne '1.1.1.1,1.0.0.1') { return $false }
+            $adapters = @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object Status -eq 'Up')
+            if (-not $adapters.Count) { return $null }
+            foreach ($adapter in $adapters) {
+                if (-not (Test-GonixCloudflareSnapshot (Get-GonixDnsSnapshot $adapter))) { return $false }
             }
             return $true
         }
-        Apply = {
-            $ads = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' })
-            if ($ads.Count -eq 0) { throw 'No hay adaptadores de red físicos activos.' }
-            $guardado = @()
-            try {
-                foreach ($a in $ads) {
-                    $prev = @((Get-DnsClientServerAddress -InterfaceIndex $a.ifIndex -AddressFamily IPv4).ServerAddresses)
-                    $guardado += @{ Alias = $a.Name; Anterior = $prev }
-                    Set-DnsClientServerAddress -InterfaceIndex $a.ifIndex -ServerAddresses @('1.1.1.1', '1.0.0.1') -ErrorAction Stop
-                }
-                Clear-DnsClientCache -ErrorAction Stop
-                return @{ Adaptadores = $guardado }
-            }
-            catch {
-                $errorAplicacion = $_.Exception.Message
-                $erroresRestauracion = @()
-                for ($i = $guardado.Count - 1; $i -ge 0; $i--) {
-                    $adaptador = $guardado[$i]
-                    try {
-                        if ($adaptador.Anterior.Count -gt 0) {
-                            Set-DnsClientServerAddress -InterfaceAlias $adaptador.Alias -ServerAddresses $adaptador.Anterior -ErrorAction Stop
-                        }
-                        else {
-                            Set-DnsClientServerAddress -InterfaceAlias $adaptador.Alias -ResetServerAddresses -ErrorAction Stop
-                        }
-                    }
-                    catch {
-                        $erroresRestauracion += "$($adaptador.Alias): $($_.Exception.Message)"
-                    }
-                }
-                try { Clear-DnsClientCache -ErrorAction Stop }
-                catch { $erroresRestauracion += "Caché DNS: $($_.Exception.Message)" }
-
-                if ($erroresRestauracion.Count -gt 0) {
-                    throw "No se pudo aplicar DNS ($errorAplicacion) y falló parte de la restauración: $($erroresRestauracion -join '; ')"
-                }
-                throw $errorAplicacion
-            }
-        }
-        Undo  = {
-            param($d)
-            foreach ($a in @($d.Adaptadores)) {
-                $prev = @($a.Anterior)
-                if ($prev.Count -gt 0) { Set-DnsClientServerAddress -InterfaceAlias $a.Alias -ServerAddresses $prev -ErrorAction Stop }
-                else { Set-DnsClientServerAddress -InterfaceAlias $a.Alias -ResetServerAddresses -ErrorAction Stop }
-            }
-            Clear-DnsClientCache
-        }
+        Apply = { param($tweak) Invoke-GonixCloudflareDns -Tweak $tweak }
+        Undo  = { param($d) Restore-GonixCloudflareDns -Datos $d }
         Reset = {
             $adaptadores = @(Get-NetAdapter -Physical -ErrorAction Stop)
             if ($adaptadores.Count -eq 0) { throw 'No hay adaptadores de red físicos para restablecer.' }
@@ -285,72 +238,85 @@ $script:Acciones = @{
     }
 
     'maps-manual' = @{
+        ServicioManual = 'MapsBroker'
         Test  = {
             $s = Get-ServiceStartup 'MapsBroker'
             if (-not $s) { return $null }
             if ($s.Start -eq 3) { return $null }
             return $false
         }
-        Apply = { Set-ServiceTweak -Nombre 'MapsBroker' -Start 3 }
+        Apply = { param($tweak) Set-ServiceTweak -Nombre 'MapsBroker' -Start 3 -Tweak $tweak }
         Undo  = { param($d) Restore-ServiceTweak -Datos $d }
         Reset = { Set-ServiceStartup -Nombre 'MapsBroker' -Start 3 }
     }
 
     'spooler-manual-no-printers' = @{
+        ServicioManual = 'Spooler'
         Test = { Test-GonixManualService -Nombre 'Spooler' -Condition 'no-printers' }
         Apply = {
+            param($tweak)
             Set-GonixManualService -Nombre 'Spooler' -Condition 'no-printers' `
-                -SkipMessage 'Se conservó Spooler porque se detectó una impresora.'
+                -SkipMessage 'Se conservó Spooler porque se detectó una impresora.' -Tweak $tweak
         }
         Undo = { param($d) Restore-ServiceTweak -Datos $d }
         Reset = { Set-ServiceStartup -Nombre 'Spooler' -Start 3 }
     }
 
     'fax-manual' = @{
+        ServicioManual = 'Fax'
         Test = { Test-GonixManualService -Nombre 'Fax' -Condition 'always' }
         Apply = {
+            param($tweak)
             Set-GonixManualService -Nombre 'Fax' -Condition 'always' `
-                -SkipMessage 'Se conservó Fax porque no se pudo comprobar el servicio.'
+                -SkipMessage 'Se conservó Fax porque no se pudo comprobar el servicio.' -Tweak $tweak
         }
         Undo = { param($d) Restore-ServiceTweak -Datos $d }
         Reset = { Set-ServiceStartup -Nombre 'Fax' -Start 3 }
     }
 
     'retaildemo-manual' = @{
+        ServicioManual = 'RetailDemo'
         Test = { Test-GonixManualService -Nombre 'RetailDemo' -Condition 'not-retail-demo-running' }
         Apply = {
+            param($tweak)
             Set-GonixManualService -Nombre 'RetailDemo' -Condition 'not-retail-demo-running' `
-                -SkipMessage 'Se conservó RetailDemo porque está en ejecución.'
+                -SkipMessage 'Se conservó RetailDemo porque está en ejecución.' -Tweak $tweak
         }
         Undo = { param($d) Restore-ServiceTweak -Datos $d }
         Reset = { Set-ServiceStartup -Nombre 'RetailDemo' -Start 3 }
     }
 
     'location-service-manual' = @{
+        ServicioManual = 'lfsvc'
         Test = { Test-GonixManualService -Nombre 'lfsvc' -Condition 'location-blocked' }
         Apply = {
+            param($tweak)
             Set-GonixManualService -Nombre 'lfsvc' -Condition 'location-blocked' `
-                -SkipMessage 'Se conservó lfsvc porque la ubicación no está bloqueada.'
+                -SkipMessage 'Se conservó lfsvc porque la ubicación no está bloqueada.' -Tweak $tweak
         }
         Undo = { param($d) Restore-ServiceTweak -Datos $d }
         Reset = { Set-ServiceStartup -Nombre 'lfsvc' -Start 3 }
     }
 
     'insider-service-manual' = @{
+        ServicioManual = 'wisvc'
         Test = { Test-GonixManualService -Nombre 'wisvc' -Condition 'not-insider' }
         Apply = {
+            param($tweak)
             Set-GonixManualService -Nombre 'wisvc' -Condition 'not-insider' `
-                -SkipMessage 'Se conservó wisvc porque el equipo está registrado en Windows Insider.'
+                -SkipMessage 'Se conservó wisvc porque el equipo está registrado en Windows Insider.' -Tweak $tweak
         }
         Undo = { param($d) Restore-ServiceTweak -Datos $d }
         Reset = { Set-ServiceStartup -Nombre 'wisvc' -Start 3 }
     }
 
     'sysmain-manual-ssd' = @{
+        ServicioManual = 'SysMain'
         Test = { Test-GonixManualService -Nombre 'SysMain' -Condition 'ssd-present' }
         Apply = {
+            param($tweak)
             Set-GonixManualService -Nombre 'SysMain' -Condition 'ssd-present' `
-                -SkipMessage 'Se conservó SysMain porque no se detectó un SSD.'
+                -SkipMessage 'Se conservó SysMain porque no se detectó un SSD.' -Tweak $tweak
         }
         Undo = { param($d) Restore-ServiceTweak -Datos $d }
         Reset = { Set-ServiceStartup -Nombre 'SysMain' -Start 2 }
@@ -417,34 +383,25 @@ $script:Acciones = @{
         }
     }
 
-    # -duplicatescheme crea un plan NUEVO con GUID propio: hay que leerlo de la salida.
     'plan-ultimate' = @{
-        Apply = {
-            $anterior = Get-ActiveSchemeGuid
-            $salida = (& powercfg.exe -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61) -join ' '
-            if ($salida -match '([0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})') { $nuevo = $Matches[1] }
-            else { throw 'Este equipo no permite el plan Máximo rendimiento (¿Modern Standby?).' }
-            & powercfg.exe -setactive $nuevo
-            if ($LASTEXITCODE -ne 0) { throw "No se pudo activar el plan nuevo (código $LASTEXITCODE)." }
-            return @{ Anterior = $anterior; Nuevo = $nuevo }
-        }
+        Apply = { param($tweak) Invoke-GonixUltimatePowerPlan -Tweak $tweak }
         Undo  = {
             param($d)
             $planes = @(Get-PowerSchemeGuids)
             $anterior = [string]$d.Anterior
-            if ($planes -notcontains $anterior) {
-                $anterior = Get-ActiveSchemeGuid
-                Write-Warn (T 'El plan anterior ya no existe; se conserva el plan activo.')
-            }
+            $nuevo = [string]$d.Nuevo
+            if ($planes -notcontains $nuevo -or $nuevo -ieq $anterior) { return }
             $activo = Get-ActiveSchemeGuid
-            if ($activo -ine $anterior) {
+            if ($planes -notcontains $anterior) {
+                Write-Warn (T 'El plan anterior ya no existe; se conserva el plan activo.')
+                if ($activo -ieq $nuevo) { throw 'Elegí otro plan de energía antes de eliminar el plan activo de Gonix.' }
+            }
+            elseif ($activo -ieq $nuevo) {
                 & powercfg.exe -setactive $anterior
                 if ($LASTEXITCODE -ne 0) { throw "No se pudo reactivar el plan anterior (código $LASTEXITCODE)." }
             }
-            if ($planes -contains [string]$d.Nuevo -and [string]$d.Nuevo -ine $anterior) {
-                & powercfg.exe -delete $d.Nuevo
-                if ($LASTEXITCODE -ne 0) { throw "No se pudo borrar el plan duplicado (código $LASTEXITCODE)." }
-            }
+            & powercfg.exe -delete $nuevo
+            if ($LASTEXITCODE -ne 0) { throw "No se pudo borrar el plan duplicado (código $LASTEXITCODE)." }
         }
         Reset = {
             & powercfg.exe -setactive SCHEME_BALANCED
@@ -462,53 +419,8 @@ $script:Acciones = @{
                 return ($s.Existe -and [int]$s.Valor -eq 100)
             } catch { return $null }
         }
-        Apply = {
-            $esq  = Get-ActiveSchemeGuid
-            $disponibilidad = Get-CoreParkingAvailability $esq
-            if (-not $disponibilidad.Disponible) {
-                $detalle = if ($disponibilidad.Mensaje) { " $($disponibilidad.Mensaje)" } else { '' }
-                return @{
-                    NoAplicable = $true
-                    Mensaje = "El plan de energía no expone Core Parking (código $($disponibilidad.Codigo)); se omitió.$detalle"
-                }
-            }
-            $prev = Get-RegState (Get-CoreParkingPath $esq) 'ACSettingIndex'
-            & powercfg.exe -setacvalueindex $esq 54533251-82be-4824-96c1-47b62ac9cc27 0cc5b647-c1df-4d3c-a8a1-4a6abb9d02ba 100
-            if ($LASTEXITCODE -ne 0) { throw "powercfg devolvió el código $LASTEXITCODE" }
-            & powercfg.exe -setactive $esq
-            if ($LASTEXITCODE -ne 0) {
-                $codigoActivacion = $LASTEXITCODE
-                try {
-                    if ($prev.Existe) {
-                        & powercfg.exe -setacvalueindex $esq 54533251-82be-4824-96c1-47b62ac9cc27 0cc5b647-c1df-4d3c-a8a1-4a6abb9d02ba ([int]$prev.Valor)
-                        if ($LASTEXITCODE -ne 0) { throw "powercfg devolvió el código $LASTEXITCODE al restaurar el valor anterior." }
-                    }
-                    else {
-                        Remove-RegValue -Ruta (Get-CoreParkingPath $esq) -Nombre 'ACSettingIndex'
-                    }
-                }
-                catch {
-                    throw "No se pudo activar el plan (código $codigoActivacion) ni restaurar Core Parking: $($_.Exception.Message)"
-                }
-                throw "No se pudo activar el plan de energía (código $codigoActivacion); se restauró Core Parking."
-            }
-            $valorPrev = 0
-            if ($prev.Existe) { $valorPrev = [int]$prev.Valor }
-            return @{ Esquema = $esq; Tenia = [bool]$prev.Existe; Anterior = $valorPrev }
-        }
-        Undo  = {
-            param($d)
-            if ($d.Tenia) {
-                & powercfg.exe -setacvalueindex $d.Esquema 54533251-82be-4824-96c1-47b62ac9cc27 0cc5b647-c1df-4d3c-a8a1-4a6abb9d02ba ([int]$d.Anterior)
-                if ($LASTEXITCODE -ne 0) { throw "powercfg devolvió el código $LASTEXITCODE" }
-            }
-            else {
-                # No había valor propio: se borra el override y el plan vuelve a su valor por defecto
-                Remove-RegValue -Ruta (Get-CoreParkingPath $d.Esquema) -Nombre 'ACSettingIndex'
-            }
-            & powercfg.exe -setactive $d.Esquema
-            if ($LASTEXITCODE -ne 0) { throw "powercfg devolvió el código $LASTEXITCODE al reactivar el plan." }
-        }
+        Apply = { param($tweak) Invoke-GonixCoreParking -Tweak $tweak }
+        Undo  = { param($d) Restore-GonixCoreParking -Data $d }
         Reset = {
             $esquema = Get-ActiveSchemeGuid
             $ruta = Get-CoreParkingPath $esquema
@@ -797,16 +709,21 @@ function Invoke-TweakApply {
         return $res
     }
     try {
+        [void](Resolve-GonixRegistryChange)
+        [void](Resolve-GonixManualServiceChange)
+        [void](Resolve-GonixUltimatePowerPlan)
+        [void](Resolve-GonixCoreParkingChange)
+        [void](Resolve-GonixDnsChange)
         if ($Tweak.tipo -eq 'accion') {
             $h = $script:Acciones[$Tweak.accion]
             if (-not $h) { throw "Acción interna desconocida: $($Tweak.accion)" }
             $sb = $h.Apply
-            $datos = @(& $sb) | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
+            $datos = @(& $sb $Tweak) | Where-Object { $_ -is [hashtable] } | Select-Object -Last 1
             if ($datos -and $datos.NoAplicable) {
                 $res.Estado = 'omitido'
                 $res.Mensaje = [string]$datos.Mensaje
             }
-            else {
+            elseif (-not $datos.HistorialGuardado) {
                 Add-History @{ Tipo = 'accion'; TweakId = $Tweak.id; Accion = $Tweak.accion; Datos = $datos }
             }
         }
@@ -816,32 +733,35 @@ function Invoke-TweakApply {
             $hechos = 0; $fallos = 0; $ultimoError = ''
             foreach ($c in $cambios) {
                 try {
-                    $s = Get-RegState $c.ruta $c.nombre -Strict
-                    if ($c.eliminar) {
-                        if ($s.Existe) {
-                            Remove-ItemProperty -LiteralPath $c.ruta -Name $c.nombre -Force -ErrorAction Stop
-                            Add-History @{ Tipo = 'registro'; TweakId = $Tweak.id; Ruta = $c.ruta; Nombre = $c.nombre
-                                           Existia = $true; ValorAnterior = $s.Valor; TipoValor = $s.Tipo }
-                            if ((Get-RegState $c.ruta $c.nombre -Strict).Existe) {
-                                throw 'El valor sigue presente después de eliminarlo.'
+                    Invoke-WithHistoryLock {
+                        $s = Get-RegState $c.ruta $c.nombre -Strict
+                        $tipo = if ($c.tipoValor) { $c.tipoValor } else { 'DWord' }
+                        if (($c.eliminar -and -not $s.Existe) -or
+                            (-not $c.eliminar -and $s.Existe -and $s.Tipo -eq $tipo -and
+                             (Test-RegValueEqual -Actual $s.Valor -Deseado $c.valor -Tipo $tipo))) {
+                            return
+                        }
+                        # Preserve order with any preceding action in the same batch.
+                        Save-HistoryOrRollback
+                        Start-GonixRegistryChange -TweakId $Tweak.id -Change $c -Previous $s -DesiredType $tipo
+                        try {
+                            $actual = Get-RegState $c.ruta $c.nombre -Strict
+                            if (-not (Test-GonixRegistrySnapshot -Actual $actual -Exists $s.Existe -Type $s.Tipo -Value $s.Valor)) {
+                                throw 'El valor cambió antes de poder aplicar el ajuste.'
                             }
                         }
-                    }
-                    else {
-                        $tipo = if ($c.tipoValor) { $c.tipoValor } else { 'DWord' }
-                        if ($s.Existe -and $s.Tipo -eq $tipo -and
-                            (Test-RegValueEqual -Actual $s.Valor -Deseado $c.valor -Tipo $tipo)) {
-                            $hechos++
-                            continue
+                        catch {
+                            Remove-Item -LiteralPath (Get-GonixPendingRegistryPath) -Force -ErrorAction Stop
+                            throw
                         }
-                        Set-RegValue -Ruta $c.ruta -Nombre $c.nombre -Valor $c.valor -Tipo $tipo
-                        $tipoPrev = if ($s.Existe) { $s.Tipo } else { $tipo }
-                        Add-History @{ Tipo = 'registro'; TweakId = $Tweak.id; Ruta = $c.ruta; Nombre = $c.nombre
-                                       Existia = $s.Existe; ValorAnterior = $s.Valor; TipoValor = $tipoPrev }
-                        $written = Get-RegState $c.ruta $c.nombre -Strict
-                        if (-not $written.Existe -or $written.Tipo -ne $tipo -or
-                            -not (Test-RegValueEqual -Actual $written.Valor -Deseado $c.valor -Tipo $tipo)) {
-                            throw 'El registro no confirmó el valor escrito.'
+                        $confirmed = $null
+                        try {
+                            if ($c.eliminar) { Remove-RegValue -Ruta $c.ruta -Nombre $c.nombre }
+                            else { Set-RegValue -Ruta $c.ruta -Nombre $c.nombre -Valor $c.valor -Tipo $tipo }
+                        }
+                        finally { $confirmed = Resolve-GonixRegistryChange }
+                        if ($confirmed -cne 'registrado') {
+                            throw 'El registro no confirmó el cambio.'
                         }
                     }
                     $hechos++

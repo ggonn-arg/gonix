@@ -37,7 +37,88 @@ Describe 'Historial de tweaks de registro' {
         }
         New-Item -Path $script:testKey -Force | Out-Null
         Write-History -Lista @()
+        if (Test-Path -LiteralPath (Get-GonixPendingRegistryPath)) {
+            Remove-Item -LiteralPath (Get-GonixPendingRegistryPath) -Force
+        }
         Start-Lote
+    }
+
+    It 'recupera una interrupción del registro <Case>' -ForEach @(
+        @{ Case = 'antes de escribir'; Actual = 7; Expected = 'sin-cambios'; Count = 0 }
+        @{ Case = 'después de escribir'; Actual = 1; Expected = 'registrado'; Count = 1 }
+    ) {
+        $change = @{ ruta = $script:testKey; nombre = 'Interrupted'; valor = 1; tipoValor = 'DWord' }
+        $script:TweakIndex['test-interrupted'] = @{ id = 'test-interrupted'; tipo = 'registro'; cambios = @($change) }
+        Set-RegValue -Ruta $change.ruta -Nombre $change.nombre -Valor 7
+        Start-GonixRegistryChange -TweakId 'test-interrupted' -Change $change `
+            -Previous (Get-RegState $change.ruta $change.nombre -Strict) -DesiredType DWord
+        Set-RegValue -Ruta $change.ruta -Nombre $change.nombre -Valor $Actual
+
+        Resolve-GonixRegistryChange | Should -Be $Expected
+        Test-Path -LiteralPath (Get-GonixPendingRegistryPath) | Should -BeFalse
+        @(Read-History).Count | Should -Be $Count
+        (Get-RegState $change.ruta $change.nombre).Valor | Should -Be $Actual
+        if ($Count) {
+            (Undo-Tweak -TweakId 'test-interrupted').Ok | Should -Be 1
+            (Get-RegState $change.ruta $change.nombre).Valor | Should -Be 7
+        }
+    }
+
+    It 'conserva cambios externos y permite descartar el pendiente con confirmación' {
+        $change = @{ ruta = $script:testKey; nombre = 'ExternalEdit'; valor = 1; tipoValor = 'DWord' }
+        $script:TweakIndex['test-external-edit'] = @{ id = 'test-external-edit'; tipo = 'registro'; cambios = @($change) }
+        Set-RegValue -Ruta $change.ruta -Nombre $change.nombre -Valor 7
+        Start-GonixRegistryChange -TweakId 'test-external-edit' -Change $change `
+            -Previous (Get-RegState $change.ruta $change.nombre -Strict) -DesiredType DWord
+        Set-RegValue -Ruta $change.ruta -Nombre $change.nombre -Valor 42
+
+        { Resolve-GonixRegistryChange } | Should -Throw '*fuera de Gonix*'
+        Test-Path -LiteralPath (Get-GonixPendingRegistryPath) | Should -BeTrue
+        (Get-RegState $change.ruta $change.nombre).Valor | Should -Be 42
+        Mock Confirm-Gonix { $true }
+        Resolve-GonixRegistryChange -ConfirmarDescarte | Should -Be 'descartado'
+        Test-Path -LiteralPath (Get-GonixPendingRegistryPath) | Should -BeFalse
+        (Get-RegState $change.ruta $change.nombre).Valor | Should -Be 42
+        @(Read-History).Count | Should -Be 0
+    }
+
+    It 'no duplica una entrada si el historial se guardó antes de quitar el pendiente' {
+        $change = @{ ruta = $script:testKey; nombre = 'AlreadyCommitted'; valor = 1; tipoValor = 'DWord' }
+        $script:TweakIndex['test-committed'] = @{ id = 'test-committed'; tipo = 'registro'; cambios = @($change) }
+        Start-GonixRegistryChange -TweakId 'test-committed' -Change $change `
+            -Previous (Get-RegState $change.ruta $change.nombre -Strict) -DesiredType DWord
+        $pending = Read-JsonObject -Ruta (Get-GonixPendingRegistryPath)
+        Write-History -Lista @($pending.Entrada)
+
+        Resolve-GonixRegistryChange | Should -Be 'registrado'
+        Test-Path -LiteralPath (Get-GonixPendingRegistryPath) | Should -BeFalse
+        @(Read-History).Count | Should -Be 1
+    }
+
+    It 'no aplica el ajuste si no se puede persistir su estado anterior' {
+        $change = @{ ruta = $script:testKey; nombre = 'BeforeWrite'; valor = 1; tipoValor = 'DWord' }
+        $tweak = @{ id = 'test-journal-failure'; tipo = 'registro'; cambios = @($change) }
+        Mock Write-GonixProtectedJson { throw 'Disco no disponible.' }
+        $result = Invoke-TweakApply -Tweak $tweak
+        $result.Estado | Should -Be 'error'
+        (Get-RegState $change.ruta $change.nombre).Existe | Should -BeFalse
+    }
+
+    It 'reintenta guardar un ajuste aplicado sin perder el historial de versiones anteriores' {
+        Write-History -Lista @([pscustomobject]@{ TweakId = 'legacy'; Lote = 'old' })
+        $change = @{ ruta = $script:testKey; nombre = 'RetryHistory'; valor = 1; tipoValor = 'DWord' }
+        $tweak = @{ id = 'test-retry-history'; tipo = 'registro'; cambios = @($change) }
+        $script:rejectRecoverySave = $true
+        Mock Write-History { throw 'Disco no disponible.' } -ParameterFilter { $script:rejectRecoverySave }
+
+        (Invoke-TweakApply -Tweak $tweak).Estado | Should -Be 'error'
+        (Get-RegState $change.ruta $change.nombre).Valor | Should -Be 1
+        Test-Path -LiteralPath (Get-GonixPendingRegistryPath) | Should -BeTrue
+        $script:rejectRecoverySave = $false
+
+        Resolve-GonixRegistryChange | Should -Be 'registrado'
+        ((Read-History).TweakId -join ',') | Should -Be 'legacy,test-retry-history'
+        Test-Path -LiteralPath (Get-GonixPendingRegistryPath) | Should -BeFalse
     }
 
     It 'conserva la entrada si Windows rechaza eliminar el valor durante deshacer' {
@@ -849,7 +930,7 @@ Describe 'Reparación de red y Windows Update' {
             [pscustomobject]@{ Status = $status }
         }
         Mock Stop-Service { $script:installerStopped = $true }
-        Mock Start-Service {}
+        Mock Start-Service { $script:installerStopped = $false }
         Mock Test-Path { $true } -ParameterFilter { $LiteralPath -match 'SoftwareDistribution|catroot2' }
         Mock Rename-Item { throw 'Carpeta en uso.' }
         Mock Write-Ok {}
@@ -866,57 +947,237 @@ Describe 'Reparación de red y Windows Update' {
     }
 }
 
+Describe 'Recuperación de una reparación de Windows Update' {
+    BeforeEach {
+        $script:wuPath = Get-GonixPendingWindowsUpdatePath
+        if (Test-Path -LiteralPath $script:wuPath) { Remove-Item -LiteralPath $script:wuPath -Force }
+        $script:wuStates = @{ wuauserv = 'Running'; cryptSvc = 'Paused'; bits = 'Stopped'; msiserver = 'Stopped' }
+        Mock Get-Service { [pscustomobject]@{ Status = $script:wuStates[[string]$Name] } }
+        Mock Test-Path { $true } -ParameterFilter { $LiteralPath -match 'SoftwareDistribution|catroot2' }
+        Mock Stop-Service { $script:wuStates[[string]$Name] = 'Stopped' }
+        Mock Start-Service { $script:wuStates[[string]$Name] = 'Running' }
+        Mock Suspend-Service { $script:wuStates[[string]$Name] = 'Paused' }
+        Mock Rename-Item {}
+        Mock Write-Info {}
+        Mock Write-Warn {}
+        Mock Write-Ok {}
+        Mock Write-Fail {}
+        Mock Write-Log {}
+    }
+
+    It 'muestra las acciones antes de pedir confirmación y permite cancelar sin cambios' {
+        Mock Confirm-Gonix {
+            Should -Invoke Write-Info -Times 1 -Exactly -ParameterFilter { $T -match 'wuauserv' }
+            Should -Invoke Write-Info -Times 1 -Exactly -ParameterFilter { $T -match 'catroot2\.old-' }
+            return $false
+        }
+        Reset-WindowsUpdateComponents
+        Should -Invoke Confirm-Gonix -Times 1 -Exactly
+        Should -Invoke Stop-Service -Times 0 -Exactly
+        Should -Invoke Rename-Item -Times 0 -Exactly
+        Should -Invoke Write-Fail -Times 0 -Exactly
+        Test-Path -LiteralPath $script:wuPath | Should -BeFalse
+    }
+
+    It 'guarda cada servicio antes de detenerlo y restaura los estados Running y Paused' {
+        Mock Confirm-Gonix { $true }
+        Mock Stop-Service {
+            $journal = Read-JsonObject -Ruta $script:wuPath
+            $journal.Servicios[-1].Nombre | Should -Be ([string]$Name)
+            $journal.Servicios[-1].Estado | Should -Be $script:wuStates[[string]$Name]
+            $script:wuStates[[string]$Name] = 'Stopped'
+        }
+        Reset-WindowsUpdateComponents
+        $script:wuStates.wuauserv | Should -Be 'Running'
+        $script:wuStates.cryptSvc | Should -Be 'Paused'
+        Should -Invoke Start-Service -Times 0 -Exactly -ParameterFilter { $Name -eq 'bits' -or $Name -eq 'msiserver' }
+        Should -Invoke Rename-Item -Times 2 -Exactly
+        Should -Invoke Write-Fail -Times 0 -Exactly
+        Test-Path -LiteralPath $script:wuPath | Should -BeFalse
+    }
+
+    It 'reintenta la recuperación incompleta y conserva el registro solo del servicio pendiente' {
+        $script:wuStates.wuauserv = 'Stopped'
+        $script:wuStates.cryptSvc = 'Stopped'
+        $script:wuPauseFails = $true
+        Mock Suspend-Service {
+            if ($script:wuPauseFails) { throw 'Pausa fallida.' }
+            $script:wuStates[[string]$Name] = 'Paused'
+        }
+        Write-GonixProtectedJson -Path $script:wuPath -Data @{ Version = 1; Servicios = @(
+            @{ Nombre = 'wuauserv'; Estado = 'Running'; RestaurandoPausa = $false }
+            @{ Nombre = 'cryptSvc'; Estado = 'Paused'; RestaurandoPausa = $false }
+        ) }
+        { Resolve-GonixWindowsUpdateRepair } | Should -Throw '*Pausa fallida*'
+        $pending = Read-JsonObject -Ruta $script:wuPath
+        $pending.Servicios.Count | Should -Be 1
+        $pending.Servicios[0].Nombre | Should -Be 'cryptSvc'
+        $pending.Servicios[0].RestaurandoPausa | Should -BeTrue
+        $script:wuPauseFails = $false
+        $script:wuStates.wuauserv = 'Stopped'
+        Resolve-GonixWindowsUpdateRepair | Should -BeTrue
+        $script:wuStates.cryptSvc | Should -Be 'Paused'
+        $script:wuStates.wuauserv | Should -Be 'Stopped'
+        Should -Invoke Rename-Item -Times 0 -Exactly
+        Test-Path -LiteralPath $script:wuPath | Should -BeFalse
+    }
+
+    It 'rechaza un servicio que no pertenece a la reparación' {
+        Write-GonixProtectedJson -Path $script:wuPath -Data @{ Version = 1; Servicios = @(
+            @{ Nombre = 'UnknownService'; Estado = 'Running'; RestaurandoPausa = $false }
+        ) }
+        { Resolve-GonixWindowsUpdateRepair } | Should -Throw '*servicio o estado inválido*'
+        Should -Invoke Start-Service -Times 0 -Exactly
+        Test-Path -LiteralPath $script:wuPath | Should -BeTrue
+        Remove-Item -LiteralPath $script:wuPath -Force
+    }
+}
+
+Describe 'Recuperación del inicio manual de servicios' {
+    BeforeEach {
+        if (Test-Path -LiteralPath (Get-GonixPendingServicePath)) {
+            Remove-Item -LiteralPath (Get-GonixPendingServicePath) -Force
+        }
+        Write-History -Lista @()
+        Start-Lote
+        $script:manualTweak = @{ id = 'test-manual-service'; tipo = 'accion'; accion = 'maps-manual' }
+        $script:manualStart = 2
+        $script:manualDelayed = $true
+        Mock Get-ServiceStartup { [pscustomobject]@{ Start = $script:manualStart; Delayed = $script:manualDelayed } }
+        Mock Set-ServiceStartup {
+            $script:manualStart = $Start
+            $script:manualDelayed = $Delayed
+        }
+        Mock Stop-Service { throw 'No se debe detener el servicio.' }
+    }
+
+    It 'registra una única entrada y restaura el inicio automático retrasado al deshacer' {
+        (Invoke-TweakApply -Tweak $script:manualTweak).Estado | Should -Be 'ok'
+        $script:manualStart | Should -Be 3
+        @(Read-History).Count | Should -Be 1
+        @(Read-History)[0].Datos.Delayed | Should -BeTrue
+        $script:Pendientes.Count | Should -Be 0
+        (Undo-Tweak -TweakId $script:manualTweak.id).Ok | Should -Be 1
+        $script:manualStart | Should -Be 2
+        $script:manualDelayed | Should -BeTrue
+        Should -Invoke Stop-Service -Times 0 -Exactly
+    }
+
+    It 'recupera un cambio aplicado si se interrumpe el guardado del historial' {
+        $script:blockManualHistory = $true
+        Mock Write-History { throw 'Disco no disponible.' } -ParameterFilter { $script:blockManualHistory }
+        (Invoke-TweakApply -Tweak $script:manualTweak).Estado | Should -Be 'error'
+        $script:manualStart | Should -Be 3
+        Test-Path -LiteralPath (Get-GonixPendingServicePath) | Should -BeTrue
+        $script:blockManualHistory = $false
+        Resolve-GonixManualServiceChange | Should -Be 'registrado'
+        @(Read-History).Count | Should -Be 1
+        Should -Invoke Set-ServiceStartup -Times 1 -Exactly
+    }
+
+    It 'preserva un modo de inicio externo hasta confirmar el descarte' {
+        $script:blockManualHistory = $true
+        Mock Write-History { throw 'Disco no disponible.' } -ParameterFilter { $script:blockManualHistory }
+        (Invoke-TweakApply -Tweak $script:manualTweak).Estado | Should -Be 'error'
+        $script:blockManualHistory = $false
+        $script:manualStart = 4
+        { Resolve-GonixManualServiceChange } | Should -Throw '*estado distinto*'
+        Test-Path -LiteralPath (Get-GonixPendingServicePath) | Should -BeTrue
+        Mock Confirm-Gonix { $true }
+        Resolve-GonixManualServiceChange -ConfirmarDescarte | Should -Be 'descartado'
+        $script:manualStart | Should -Be 4
+        @(Read-History).Count | Should -Be 0
+        Should -Invoke Set-ServiceStartup -Times 1 -Exactly
+    }
+
+    It 'no cambia el servicio si falla el registro previo' {
+        Mock Write-GonixProtectedJson { throw 'Disco no disponible.' }
+        (Invoke-TweakApply -Tweak $script:manualTweak).Estado | Should -Be 'error'
+        $script:manualStart | Should -Be 2
+        Should -Invoke Set-ServiceStartup -Times 0 -Exactly
+    }
+}
+
 Describe 'Reversion de cambios de red' {
-    It 'restaura los DNS de adaptadores ya modificados si otro adaptador falla' {
-        $script:dnsSetCalls = New-Object System.Collections.ArrayList
-        Mock Get-NetAdapter {
-            @(
-                [pscustomobject]@{ Status = 'Up'; Name = 'Ethernet'; ifIndex = 1 }
-                [pscustomobject]@{ Status = 'Up'; Name = 'Wi-Fi'; ifIndex = 2 }
-            )
+    BeforeEach {
+        $script:dnsTweak = @{ id = 'set-dns-cloudflare'; nombre = 'DNS de Cloudflare'; tipo = 'accion'; accion = 'dns-cloudflare' }
+        $script:TweakIndex[$script:dnsTweak.id] = $script:dnsTweak
+        $script:dnsAdapters = @(
+            [pscustomobject]@{ Status = 'Up'; Name = 'Ethernet'; ifIndex = 1; InterfaceGuid = '33333333-2222-3333-4444-555555555555' }
+            [pscustomobject]@{ Status = 'Up'; Name = 'Wi-Fi'; ifIndex = 2; InterfaceGuid = '44444444-2222-3333-4444-555555555555' }
+        )
+        $script:dnsServers = @{}
+        $script:dnsServers[$script:dnsAdapters[0].InterfaceGuid] = @('192.168.1.1')
+        $script:dnsServers[$script:dnsAdapters[1].InterfaceGuid] = @()
+        $script:dnsFail = $false
+        Mock Get-NetAdapter { $script:dnsAdapters }
+        Mock Get-GonixDnsSnapshot {
+            $addresses = $script:dnsServers[$Adapter.InterfaceGuid]
+            [pscustomobject]@{ Alias = $Adapter.Name; InterfaceGuid = $Adapter.InterfaceGuid; Automatico = $addresses.Count -eq 0; Anterior = $addresses }
         }
-        Mock Get-DnsClientServerAddress {
-            $servers = if ($InterfaceIndex -eq 1) { @('192.168.1.1') } else { @() }
-            [pscustomobject]@{ ServerAddresses = $servers }
-        }
-        Mock Set-DnsClientServerAddress {
-            [void]$script:dnsSetCalls.Add([pscustomobject]@{
-                InterfaceIndex = $InterfaceIndex
-                InterfaceAlias = $InterfaceAlias
-                ServerAddresses = @($ServerAddresses)
-                Reset = [bool]$ResetServerAddresses
-            })
-            if ($InterfaceIndex -eq 2 -and $ServerAddresses -contains '1.1.1.1') {
+        Mock Set-GonixDnsIpv4 {
+            if ($script:dnsFail -and $Adapter.ifIndex -eq 2 -and $Servers -contains '1.1.1.1') {
                 throw 'Fallo simulado en el segundo adaptador.'
             }
+            $script:dnsServers[$Adapter.InterfaceGuid] = $Servers
         }
         Mock Clear-DnsClientCache {}
-        Mock Write-Log {}
-
+        Write-History -Lista @()
         Start-Lote
-        $tweak = [pscustomobject]@{
-            id = 'set-dns-cloudflare'
-            nombre = 'DNS de Cloudflare'
-            tipo = 'accion'
-            accion = 'dns-cloudflare'
-        }
-        $result = Invoke-TweakApply -Tweak $tweak
+    }
 
+    It 'restaura los DNS de adaptadores ya modificados si otro adaptador falla' {
+        $script:dnsFail = $true
+        $result = Invoke-TweakApply -Tweak $script:dnsTweak
         $result.Estado | Should -Be 'error'
         $result.Mensaje | Should -Match 'Fallo simulado en el segundo adaptador'
-        @($script:dnsSetCalls).Count | Should -Be 4
-        $script:dnsSetCalls[2].InterfaceAlias | Should -Be 'Wi-Fi'
-        $script:dnsSetCalls[2].Reset | Should -BeTrue
-        $script:dnsSetCalls[3].InterfaceAlias | Should -Be 'Ethernet'
-        $script:dnsSetCalls[3].ServerAddresses | Should -Contain '192.168.1.1'
-        $script:Pendientes.Count | Should -Be 0
+        Should -Invoke Set-GonixDnsIpv4 -Times 3 -Exactly
+        $script:dnsServers[$script:dnsAdapters[0].InterfaceGuid] | Should -Be '192.168.1.1'
+        $script:dnsServers[$script:dnsAdapters[1].InterfaceGuid].Count | Should -Be 0
+        @(Read-History).Count | Should -Be 0
+        Test-Path -LiteralPath (Get-GonixPendingDnsPath) | Should -BeFalse
+    }
+
+    It 'restaura DNS fijo y automático por GUID después de un cambio de alias e índice' {
+        (Invoke-TweakApply -Tweak $script:dnsTweak).Estado | Should -Be 'ok'
+        $script:dnsAdapters[1].Name = 'Nuevo alias'
+        $script:dnsAdapters[1].ifIndex = 8
+        (Undo-Tweak -TweakId $script:dnsTweak.id).Ok | Should -Be 1
+        Should -Invoke Set-GonixDnsIpv4 -Times 1 -Exactly -ParameterFilter { $Adapter.ifIndex -eq 8 -and $Servers.Count -eq 0 }
+        $script:dnsServers[$script:dnsAdapters[0].InterfaceGuid] | Should -Be '192.168.1.1'
+        $script:dnsServers[$script:dnsAdapters[1].InterfaceGuid].Count | Should -Be 0
+    }
+
+    It 'solo registra adaptadores modificados al recuperar una aplicación interrumpida' {
+        $saved = @($script:dnsAdapters | ForEach-Object { Get-GonixDnsSnapshot -Adapter $_ })
+        $entry = @{
+            Tipo = 'accion'; OperacionId = [guid]::NewGuid().ToString('N'); Lote = 'interrupted'
+            TweakId = $script:dnsTweak.id; Accion = $script:dnsTweak.accion
+            Datos = @{ Adaptadores = $saved }
+        }
+        Write-GonixProtectedJson -Path (Get-GonixPendingDnsPath) -Data @{ Version = 1; Entrada = $entry }
+        $script:dnsServers[$script:dnsAdapters[0].InterfaceGuid] = @('1.1.1.1', '1.0.0.1')
+        Resolve-GonixDnsChange | Should -Be 'registrado'
+        $recovered = @(Read-History)[0].Datos.Adaptadores
+        $recovered.Count | Should -Be 1
+        $recovered[0].InterfaceGuid | Should -Be $script:dnsAdapters[0].InterfaceGuid
+        Should -Invoke Set-GonixDnsIpv4 -Times 0 -Exactly
+    }
+
+    It 'conserva un DNS modificado por fuera de Gonix al deshacer' {
+        (Invoke-TweakApply -Tweak $script:dnsTweak).Estado | Should -Be 'ok'
+        $script:dnsServers[$script:dnsAdapters[1].InterfaceGuid] = @('9.9.9.9')
+        (Undo-Tweak -TweakId $script:dnsTweak.id).Ok | Should -Be 0
+        $script:dnsServers[$script:dnsAdapters[1].InterfaceGuid] | Should -Be '9.9.9.9'
+        @(Read-History).Count | Should -Be 1
+        Should -Invoke Set-GonixDnsIpv4 -Times 2 -Exactly
     }
 }
 
 Describe 'Compatibilidad de Core Parking' {
     It 'omite la acción y no guarda historial si el plan no expone la opción' {
         Mock Get-ActiveSchemeGuid { return '11111111-2222-3333-4444-555555555555' }
-        Mock powercfg.exe { $global:LASTEXITCODE = 1; 'No se encontró el ajuste.' }
+        Mock powercfg.exe { $global:LASTEXITCODE = 0; 'Se encontró el grupo, pero no el ajuste.' }
         Mock Write-Log {}
 
         Start-Lote
@@ -931,11 +1192,164 @@ Describe 'Compatibilidad de Core Parking' {
         $result.Estado | Should -Be 'omitido'
         $result.Mensaje | Should -Match 'no expone Core Parking'
         $script:Pendientes.Count | Should -Be 0
-        Should -Invoke powercfg.exe -Times 1 -Exactly -ParameterFilter { $args -contains '/query' }
+        Should -Invoke powercfg.exe -Times 1 -Exactly -ParameterFilter { $args -contains '/qh' }
+    }
+}
+
+Describe 'Recuperación de Core Parking' {
+    BeforeEach {
+        $script:parkingScheme = '33333333-2222-3333-4444-555555555555'
+        $script:parkingOther = '44444444-2222-3333-4444-555555555555'
+        $script:parkingActive = $script:parkingScheme
+        $script:parkingValue = 20
+        $script:parkingTweak = @{ id = 'disable-core-parking'; tipo = 'accion'; accion = 'core-parking-off' }
+        $script:TweakIndex[$script:parkingTweak.id] = $script:parkingTweak
+        $script:parkingActivationFails = $false
+        Mock Get-ActiveSchemeGuid { $script:parkingActive }
+        Mock Get-PowerSchemeGuids { $script:parkingScheme; $script:parkingOther }
+        Mock Get-RegState {
+            [pscustomobject]@{ Existe = $null -ne $script:parkingValue; Valor = $script:parkingValue; Tipo = 'DWord' }
+        } -ParameterFilter { $Nombre -eq 'ACSettingIndex' }
+        Mock Remove-RegValue { $script:parkingValue = $null } -ParameterFilter { $Nombre -eq 'ACSettingIndex' }
+        Mock powercfg.exe {
+            $global:LASTEXITCODE = 0
+            if ($args[0] -eq '/qh') {
+                $args[2] | Should -Be '54533251-82be-4824-96c1-47b60b740d00'
+                'Power Setting GUID: 0cc5b647-c1df-4637-891a-dec35c318583'
+            }
+            if ($args[0] -eq '-setacvalueindex') {
+                $args[1] | Should -Be $script:parkingScheme
+                $args[3] | Should -Be '0cc5b647-c1df-4637-891a-dec35c318583'
+                if ($args[4] -eq 100) {
+                    $pending = Read-JsonObject -Ruta (Get-GonixPendingCoreParkingPath)
+                    $pending.Entrada.Datos.Tenia | Should -Be ($null -ne $script:parkingValue)
+                }
+                $script:parkingValue = $args[4]
+            }
+            if ($args[0] -eq '-setactive' -and $script:parkingActivationFails -and $script:parkingValue -eq 100) {
+                $global:LASTEXITCODE = 1
+            }
+        }
+        Write-History -Lista @()
+        Start-Lote
+    }
+
+    It 'restaura el valor en el plan original sin volver a activarlo' {
+        (Invoke-TweakApply -Tweak $script:parkingTweak).Estado | Should -Be 'ok'
+        $script:parkingValue | Should -Be 100
+        $script:parkingActive = $script:parkingOther
+        (Undo-Tweak -TweakId $script:parkingTweak.id).Ok | Should -Be 1
+        $script:parkingValue | Should -Be 20
+        Should -Invoke powercfg.exe -Times 1 -Exactly -ParameterFilter { $args -contains '-setactive' }
+    }
+
+    It 'restaura la ausencia del valor si falla la activación' {
+        $script:parkingValue = $null
+        $script:parkingActivationFails = $true
+        (Invoke-TweakApply -Tweak $script:parkingTweak).Estado | Should -Be 'error'
+        Should -Invoke Remove-RegValue -Times 1 -Exactly -ParameterFilter { $Nombre -eq 'ACSettingIndex' }
+        $script:parkingValue | Should -BeNullOrEmpty
+        @(Read-History).Count | Should -Be 0
+        Test-Path -LiteralPath (Get-GonixPendingCoreParkingPath) | Should -BeFalse
+    }
+
+    It 'no modifica el ajuste correcto al leer un historial de la versión anterior' {
+        Restore-GonixCoreParking -Data @{ Esquema = $script:parkingScheme; Tenia = $true; Anterior = 10 }
+        $script:parkingValue | Should -Be 20
+        Should -Invoke powercfg.exe -Times 0 -Exactly
+    }
+
+    It 'reconcilia el estado persistente tras una interrupción con valor <Value>' -ForEach @(
+        @{ Value = 20; Outcome = 'sin-cambios'; Count = 0 }
+        @{ Value = 100; Outcome = 'registrado'; Count = 1 }
+        @{ Value = 50; Outcome = 'descartado'; Count = 0 }
+    ) {
+        $entry = @{
+            Tipo = 'accion'; OperacionId = [guid]::NewGuid().ToString('N'); Lote = 'interrupted'
+            TweakId = $script:parkingTweak.id; Accion = $script:parkingTweak.accion
+            Datos = @{ Esquema = $script:parkingScheme; Ajuste = 'CPMINCORES'; Tenia = $true; Anterior = 20 }
+        }
+        Write-GonixProtectedJson -Path (Get-GonixPendingCoreParkingPath) -Data @{ Version = 1; Entrada = $entry }
+        $script:parkingValue = $Value
+        if ($Outcome -eq 'descartado') {
+            { Resolve-GonixCoreParkingChange } | Should -Throw '*cambió fuera de Gonix*'
+            Test-Path -LiteralPath (Get-GonixPendingCoreParkingPath) | Should -BeTrue
+        }
+        Mock Confirm-Gonix { $true }
+        Resolve-GonixCoreParkingChange -ConfirmarDescarte | Should -Be $Outcome
+        @(Read-History).Count | Should -Be $Count
+        $script:parkingValue | Should -Be $Value
+        Test-Path -LiteralPath (Get-GonixPendingCoreParkingPath) | Should -BeFalse
+        Should -Invoke powercfg.exe -Times 0 -Exactly
     }
 }
 
 Describe 'Reversión del plan Máximo rendimiento' {
+    BeforeEach {
+        if (Test-Path -LiteralPath (Get-GonixPendingPowerPath)) {
+            Remove-Item -LiteralPath (Get-GonixPendingPowerPath) -Force
+        }
+        Write-History -Lista @()
+        Start-Lote
+    }
+
+    It 'guarda el identificador antes de duplicar y recupera el plan aunque falle la activación' {
+        $script:powerPrevious = '11111111-2222-3333-4444-555555555555'
+        $script:powerActive = $script:powerPrevious
+        $script:powerPlans = @($script:powerPrevious)
+        $script:powerDuplicate = $null
+        $tweak = @{ id = 'test-ultimate-recovery'; tipo = 'accion'; accion = 'plan-ultimate' }
+        Mock Get-ActiveSchemeGuid { $script:powerActive }
+        Mock Get-PowerSchemeGuids { $script:powerPlans }
+        Mock powercfg.exe {
+            switch ($args[0]) {
+                '-duplicatescheme' {
+                    $intent = Read-JsonObject -Ruta (Get-GonixPendingPowerPath)
+                    $intent.Entrada.Datos.Nuevo | Should -Be $args[2]
+                    $script:powerDuplicate = $args[2]
+                    $script:powerPlans += $script:powerDuplicate
+                    $global:LASTEXITCODE = 0
+                }
+                '-setactive' { $global:LASTEXITCODE = 1 }
+                '-delete' { $global:LASTEXITCODE = 0 }
+            }
+        }
+
+        (Invoke-TweakApply -Tweak $tweak).Estado | Should -Be 'error'
+        @(Read-History).Count | Should -Be 1
+        @(Read-History)[0].Datos.Nuevo | Should -Be $script:powerDuplicate
+        $script:powerActive = 'bbbbbbbb-2222-3333-4444-555555555555'
+        $script:powerPlans += $script:powerActive
+        (Undo-Tweak -TweakId $tweak.id).Ok | Should -Be 1
+        Should -Invoke powercfg.exe -Times 1 -Exactly -ParameterFilter { $args -contains '-setactive' }
+        Should -Invoke powercfg.exe -Times 1 -Exactly -ParameterFilter { $args -contains '-delete' -and $args -contains $script:powerDuplicate }
+    }
+
+    It 'reconcilia el plan pendiente sin cambiar el plan activo: <Case>' -ForEach @(
+        @{ Case = 'interrupción antes de duplicar'; Duplicated = $false; Outcome = 'sin-cambios'; ExpectedCount = 0 }
+        @{ Case = 'interrupción después de duplicar'; Duplicated = $true; Outcome = 'registrado'; ExpectedCount = 1 }
+    ) {
+        $previous = '11111111-2222-3333-4444-555555555555'
+        $duplicate = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+        $tweak = @{ id = 'test-pending-power'; tipo = 'accion'; accion = 'plan-ultimate' }
+        $script:TweakIndex[$tweak.id] = $tweak
+        $script:observablePlans = @($previous)
+        if ($Duplicated) { $script:observablePlans += $duplicate }
+        Mock Get-PowerSchemeGuids { $script:observablePlans }
+        Mock powercfg.exe { throw 'La recuperación no debe modificar los planes.' }
+        $entry = @{
+            Tipo = 'accion'; OperacionId = [guid]::NewGuid().ToString('N'); Lote = 'interrupted'
+            TweakId = $tweak.id; Accion = $tweak.accion
+            Datos = @{ Anterior = $previous; Nuevo = $duplicate }
+        }
+        Write-GonixProtectedJson -Path (Get-GonixPendingPowerPath) -Data @{ Version = 1; Entrada = $entry }
+
+        Resolve-GonixUltimatePowerPlan | Should -Be $Outcome
+        @(Read-History).Count | Should -Be $ExpectedCount
+        Test-Path -LiteralPath (Get-GonixPendingPowerPath) | Should -BeFalse
+        Should -Invoke powercfg.exe -Times 0 -Exactly
+    }
+
     It 'no intenta borrar el plan duplicado si ya no está instalado' {
         $previous = '11111111-2222-3333-4444-555555555555'
         $duplicate = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
@@ -972,6 +1386,11 @@ Describe 'Reversión del plan Máximo rendimiento' {
 Describe 'Administracion de funciones opcionales de Windows' {
     BeforeEach {
         Mock Test-Admin { return $true }
+        Mock Get-GonixOptionalFeatureDefinitions { [pscustomobject]@{ FeatureName = 'TestFeature' } }
+        if (Test-Path -LiteralPath (Get-GonixPendingFeaturePath)) {
+            Remove-Item -LiteralPath (Get-GonixPendingFeaturePath) -Force
+        }
+        Write-History -Lista @()
     }
 
     It 'guarda el modulo de mantenimiento en UTF-8 con BOM para Windows PowerShell 5.1' {
@@ -1017,7 +1436,10 @@ Describe 'Administracion de funciones opcionales de Windows' {
     It 'guarda el estado anterior en el historial al habilitar una función' {
         Mock Get-WindowsOptionalFeature { [pscustomobject]@{ State = 'Disabled' } }
         Mock Confirm-Gonix { return $true }
-        Mock Enable-WindowsOptionalFeature { [pscustomobject]@{ RestartNeeded = $true } }
+        Mock Enable-WindowsOptionalFeature {
+            $script:featureIntentAtWrite = Read-JsonObject -Ruta (Get-GonixPendingFeaturePath)
+            [pscustomobject]@{ RestartNeeded = $true }
+        }
         Mock Save-History {}
         Mock Write-Log {}
         Mock Write-Ok {}
@@ -1031,16 +1453,19 @@ Describe 'Administracion de funciones opcionales de Windows' {
         $script:Pendientes.Count | Should -Be 1
         $script:Pendientes[0].Tipo | Should -Be 'windows-feature'
         $script:Pendientes[0].EstadoAnterior | Should -Be 'Disabled'
+        $script:featureIntentAtWrite.Entrada.EstadoAnterior | Should -Be 'Disabled'
+        Test-Path -LiteralPath (Get-GonixPendingFeaturePath) | Should -BeFalse
         Should -Invoke Enable-WindowsOptionalFeature -Times 1 -Exactly -ParameterFilter {
             $FeatureName -eq 'TestFeature' -and $NoRestart -and $All
         }
     }
 
     It 'intenta revertir el cambio si no puede guardar el historial' {
-        Mock Get-WindowsOptionalFeature { [pscustomobject]@{ State = 'Disabled' } }
+        $script:featureState = 'Disabled'
+        Mock Get-WindowsOptionalFeature { [pscustomobject]@{ State = $script:featureState } }
         Mock Confirm-Gonix { return $true }
-        Mock Enable-WindowsOptionalFeature { [pscustomobject]@{ RestartNeeded = $false } }
-        Mock Disable-WindowsOptionalFeature { [pscustomobject]@{ RestartNeeded = $false } }
+        Mock Enable-WindowsOptionalFeature { $script:featureState = 'Enabled'; [pscustomobject]@{ RestartNeeded = $false } }
+        Mock Disable-WindowsOptionalFeature { $script:featureState = 'Disabled'; [pscustomobject]@{ RestartNeeded = $false } }
         Mock Save-History { throw 'Disco no disponible.' }
         Mock Write-Log {}
 
@@ -1053,6 +1478,61 @@ Describe 'Administracion de funciones opcionales de Windows' {
             $FeatureName -eq 'TestFeature' -and $NoRestart
         }
         $script:Pendientes.Count | Should -Be 0
+        Test-Path -LiteralPath (Get-GonixPendingFeaturePath) | Should -BeFalse
+    }
+
+    It 'recupera una función interrumpida después de que Windows completa el reinicio' {
+        $script:featureState = 'Disabled'
+        Mock Get-WindowsOptionalFeature { [pscustomobject]@{ State = $script:featureState } }
+        Mock Confirm-Gonix { $true }
+        Mock Enable-WindowsOptionalFeature {
+            $script:featureState = 'EnablePending'
+            throw 'Interrupted while enabling the feature.'
+        }
+        Mock Disable-WindowsOptionalFeature { throw 'Recovery must not modify the feature.' }
+
+        { Invoke-GonixOptionalFeatureChange -FeatureName 'TestFeature' -Nombre 'Función de prueba' } | Should -Throw
+        Resolve-GonixOptionalFeatureChange | Should -Be 'reinicio-pendiente'
+        { Start-Lote } | Should -Throw '*Reiniciá Windows*'
+        Test-Path -LiteralPath (Get-GonixPendingFeaturePath) | Should -BeTrue
+        @(Read-History).Count | Should -Be 0
+        $script:featureState = 'Enabled'
+
+        Resolve-GonixOptionalFeatureChange | Should -Be 'registrado'
+        @(Read-History).Count | Should -Be 1
+        @(Read-History)[0].EstadoAnterior | Should -Be 'Disabled'
+        Test-Path -LiteralPath (Get-GonixPendingFeaturePath) | Should -BeFalse
+        Should -Invoke Enable-WindowsOptionalFeature -Times 1 -Exactly
+        Should -Invoke Disable-WindowsOptionalFeature -Times 0 -Exactly
+    }
+
+    It 'no toca una función si no puede guardar su estado previo' {
+        Mock Get-WindowsOptionalFeature { [pscustomobject]@{ State = 'Disabled' } }
+        Mock Confirm-Gonix { $true }
+        Mock Write-GonixProtectedJson { throw 'Disco no disponible.' }
+        Mock Enable-WindowsOptionalFeature { throw 'Unexpected change.' }
+
+        { Invoke-GonixOptionalFeatureChange -FeatureName 'TestFeature' -Nombre 'Función de prueba' } | Should -Throw '*Disco no disponible*'
+        Should -Invoke Enable-WindowsOptionalFeature -Times 0 -Exactly
+    }
+
+    It 'conserva una función en un estado externo hasta que se confirma el descarte' {
+        $script:featureState = 'Disabled'
+        Mock Get-WindowsOptionalFeature { [pscustomobject]@{ State = $script:featureState } }
+        Mock Confirm-Gonix { $true }
+        Mock Enable-WindowsOptionalFeature {
+            $script:featureState = 'DisabledWithPayloadRemoved'
+            throw 'Interrupted after another component changed the feature.'
+        }
+        Mock Disable-WindowsOptionalFeature {}
+
+        { Invoke-GonixOptionalFeatureChange -FeatureName 'TestFeature' -Nombre 'Función de prueba' } | Should -Throw
+        { Resolve-GonixOptionalFeatureChange } | Should -Throw '*estado distinto*'
+        Test-Path -LiteralPath (Get-GonixPendingFeaturePath) | Should -BeTrue
+        Resolve-GonixOptionalFeatureChange -ConfirmarDescarte | Should -Be 'descartado'
+        @(Read-History).Count | Should -Be 0
+        $script:featureState | Should -Be 'DisabledWithPayloadRemoved'
+        Should -Invoke Disable-WindowsOptionalFeature -Times 0 -Exactly
     }
 
     It 'restaura el estado anterior de una función desde el historial' {
@@ -1194,6 +1674,11 @@ Describe 'Seguridad basica del proyecto' {
         $launcher | Should -Match $workspaceBlock
         $inline = $launcher.Replace('if (-not $esAdmin) {', 'if ($false) {')
         $inline = [regex]::Replace($inline, $workspaceBlock, [Text.RegularExpressions.MatchEvaluator]{ param($match) $isolatedWorkspace })
+        $script:launcherHttpBody = $inline
+        Mock Invoke-RestMethod {
+            if ([string]$Uri -cne 'https://ggonn-arg.github.io/gonix/win.txt') { throw 'Unexpected launcher URL.' }
+            $script:launcherHttpBody
+        }
         Mock Invoke-WebRequest {
             if ($Method -eq 'Head') {
                 if ([string]$Uri -cne 'https://github.com/ggonn-arg/gonix/releases/latest/download/gonix.zip') {
@@ -1223,10 +1708,11 @@ Describe 'Seguridad basica del proyecto' {
 
         $previousCode = $global:LASTEXITCODE
         try {
-            $inline | Invoke-Expression
+            irm https://ggonn-arg.github.io/gonix/win.txt | iex
             $global:LASTEXITCODE | Should -Be $ExpectedCode
         }
         finally { $global:LASTEXITCODE = $previousCode }
+        Should -Invoke Invoke-RestMethod -Times 1 -Exactly
 
         if ($Failure) {
             Should -Invoke Start-Process -Times 0 -Exactly

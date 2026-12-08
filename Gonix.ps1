@@ -94,6 +94,24 @@ try {
         if (-not $ownsInstance) { throw 'Ya hay otra instancia de Gonix abierta.' }
     }
     Initialize-Gonix
+    if (-not $readOnly -and -not $ExportConfig) {
+        if (Resolve-GonixWindowsUpdateRepair) { Write-Info 'Se recuperaron los servicios de una reparación interrumpida de Windows Update.' }
+        $recovery = Resolve-GonixRegistryChange -ConfirmarDescarte:(-not ($ImportConfig -or $RestoreAll))
+        if ($recovery -eq 'registrado') { Write-Info 'Se recuperó un ajuste interrumpido y se guardó en el historial.' }
+        $featureRecovery = Resolve-GonixOptionalFeatureChange -ConfirmarDescarte:(-not ($ImportConfig -or $RestoreAll))
+        if ($featureRecovery -eq 'registrado') { Write-Info 'Se recuperó una función opcional interrumpida y se guardó en el historial.' }
+        $serviceRecovery = Resolve-GonixManualServiceChange -ConfirmarDescarte:(-not ($ImportConfig -or $RestoreAll))
+        if ($serviceRecovery -eq 'registrado') { Write-Info 'Se recuperó un cambio de servicio interrumpido y se guardó en el historial.' }
+        if ((Resolve-GonixUltimatePowerPlan) -eq 'registrado') {
+            Write-Info 'Se recuperó un plan de energía interrumpido y se guardó en el historial.'
+        }
+        if ((Resolve-GonixCoreParkingChange -ConfirmarDescarte:(-not ($ImportConfig -or $RestoreAll))) -eq 'registrado') {
+            Write-Info 'Se recuperó un cambio de Core Parking y se guardó en el historial.'
+        }
+        if ((Resolve-GonixDnsChange -ConfirmarDescarte:(-not ($ImportConfig -or $RestoreAll))) -eq 'registrado') {
+            Write-Info 'Se recuperaron los cambios de DNS aplicados y se guardaron en el historial.'
+        }
+    }
     if ($PSCmdlet.ParameterSetName -eq 'Diagnostics') {
         Get-GonixSystemReport -Baseline $Baseline | ConvertTo-Json -Depth 6
     }

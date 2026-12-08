@@ -14,6 +14,35 @@ $script:HistorySaveFailed = $false
 $script:Pendientes = New-Object System.Collections.ArrayList
 
 function Get-HistoryPath { Join-Path (Get-DataDir) 'historial.json' }
+function Get-GonixPendingRegistryPath { Join-Path (Get-DataDir) 'registro-pendiente.json' }
+function Get-GonixPendingFeaturePath { Join-Path (Get-DataDir) 'funcion-pendiente.json' }
+function Get-GonixPendingServicePath { Join-Path (Get-DataDir) 'servicio-pendiente.json' }
+function Get-GonixPendingPowerPath { Join-Path (Get-DataDir) 'energia-pendiente.json' }
+function Get-GonixPendingCoreParkingPath { Join-Path (Get-DataDir) 'core-parking-pendiente.json' }
+function Get-GonixPendingDnsPath { Join-Path (Get-DataDir) 'dns-pendiente.json' }
+function Get-GonixPendingWindowsUpdatePath { Join-Path (Get-DataDir) 'windows-update-pendiente.json' }
+
+function Write-GonixProtectedJson {
+    param([string]$Path, $Data)
+
+    $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $Data -Depth 8))
+    $tmp = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        $stream = [IO.File]::Open($tmp, 'CreateNew', 'Write', 'None')
+        try {
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush($true)
+        }
+        finally { $stream.Dispose() }
+        if (-not $script:GonixTestDataRoot) { Set-GonixProtectedAcl -Path $tmp }
+        if (Test-Path -LiteralPath $Path -ErrorAction Stop) {
+            if (-not (Test-GonixTrustedHistoryOwner -Path $Path)) { throw "El archivo de Gonix no es de confianza: '$Path'." }
+            [IO.File]::Replace($tmp, $Path, [NullString]::Value)
+        }
+        else { [IO.File]::Move($tmp, $Path) }
+    }
+    finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+}
 
 function Invoke-WithHistoryLock {
     param([scriptblock]$Operation)
@@ -46,10 +75,24 @@ function Invoke-WithHistoryLock {
 }
 
 function Start-Lote {
+    [void](Resolve-GonixRegistryChange)
+    Assert-GonixOptionalFeatureRecoveryComplete
+    [void](Resolve-GonixManualServiceChange)
+    [void](Resolve-GonixUltimatePowerPlan)
+    [void](Resolve-GonixCoreParkingChange)
+    [void](Resolve-GonixDnsChange)
     if ($script:HistorySaveFailed -and $script:Pendientes.Count -gt 0) { Save-History }
     $script:LoteActual = [guid]::NewGuid().ToString('N')
     $script:Pendientes.Clear()
     $script:HistorySaveFailed = $false
+}
+
+function Read-GonixRecoveryHistory {
+    $path = Get-HistoryPath
+    if ((Test-Path -LiteralPath $path -ErrorAction Stop) -and -not (Test-GonixTrustedHistoryOwner -Path $path)) {
+        throw 'No se puede recuperar un ajuste con un historial que no es de confianza.'
+    }
+    Read-History
 }
 
 function Read-History {
@@ -94,15 +137,146 @@ function Write-History {
             return
         }
 
-        $json = ConvertTo-Json -InputObject $arr -Depth 8
-        $tmp = "$p.$([guid]::NewGuid().ToString('N')).tmp"
-        try {
-            Set-Content -LiteralPath $tmp -Value $json -Encoding UTF8 -ErrorAction Stop
-            if (-not $script:GonixTestDataRoot) { Set-GonixProtectedAcl -Path $tmp }
-            if ($existing) { [IO.File]::Replace($tmp, $p, [NullString]::Value) }
-            else { [IO.File]::Move($tmp, $p) }
+        Write-GonixProtectedJson -Path $p -Data $arr
+    }
+}
+
+function Start-GonixRegistryChange {
+    param([string]$TweakId, $Change, $Previous, [string]$DesiredType)
+
+    $path = Get-GonixPendingRegistryPath
+    if (Test-Path -LiteralPath $path -ErrorAction Stop) { throw 'Hay un ajuste del registro pendiente de recuperación.' }
+    $previousType = if ($Previous.Existe) { $Previous.Tipo } else { $DesiredType }
+    $entry = [ordered]@{
+        Tipo = 'registro'
+        OperacionId = [guid]::NewGuid().ToString('N')
+        Lote = $script:LoteActual
+        Fecha = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+        TweakId = $TweakId
+        Ruta = $Change.ruta
+        Nombre = $Change.nombre
+        Existia = $Previous.Existe
+        TipoValor = $previousType
+        ValorAnterior = $Previous.Valor
+    }
+    Test-HistoryEntryMatchesCatalog -Entrada $entry
+    $pending = [ordered]@{
+        Version = 1
+        Usuario = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        Registro64 = [Environment]::Is64BitProcess
+        Entrada = $entry
+        Eliminar = [bool]$Change.eliminar
+        TipoNuevo = $DesiredType
+        ValorNuevo = $Change.valor
+    }
+    Write-GonixProtectedJson -Path $path -Data $pending
+}
+
+function Test-GonixRegistrySnapshot {
+    param($Actual, [bool]$Exists, [string]$Type, $Value)
+    return ($Actual.Existe -eq $Exists -and
+        (-not $Exists -or ($Actual.Tipo -eq $Type -and
+            (Test-RegValueEqual -Actual $Actual.Valor -Deseado $Value -Tipo $Type))))
+}
+
+function Resolve-GonixRegistryChange {
+    param([switch]$ConfirmarDescarte)
+
+    $path = Get-GonixPendingRegistryPath
+    if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
+    Invoke-WithHistoryLock {
+        if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
+        if (-not (Test-GonixTrustedHistoryOwner -Path $path)) { throw 'El registro de recuperación no es de confianza.' }
+        $pending = Read-JsonObject -Ruta $path
+        $entry = $pending.Entrada
+        if ($pending.Version -ne 1 -or $entry.Tipo -cne 'registro' -or
+            $entry.OperacionId -cnotmatch '^[0-9a-f]{32}$' -or $pending.Eliminar -isnot [bool] -or
+            $pending.TipoNuevo -notin @('String','ExpandString','Binary','DWord','MultiString','QWord') -or
+            $pending.Registro64 -isnot [bool]) {
+            throw 'El registro de recuperación tiene un formato inválido.'
         }
-        finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+        Test-HistoryEntryMatchesCatalog -Entrada $entry
+        if ($pending.Registro64 -ne [Environment]::Is64BitProcess -or
+            ($entry.Ruta -like 'HKCU:*' -and $pending.Usuario -cne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value)) {
+            throw 'Abrí Gonix con el mismo usuario y la misma arquitectura de PowerShell para recuperar el ajuste pendiente.'
+        }
+
+        $history = @(Read-GonixRecoveryHistory)
+        if ($entry.OperacionId -in $history.OperacionId) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+            return 'registrado'
+        }
+
+        $actual = Get-RegState -Ruta $entry.Ruta -Nombre $entry.Nombre -Strict
+        $unchanged = Test-GonixRegistrySnapshot -Actual $actual -Exists $entry.Existia -Type $entry.TipoValor -Value $entry.ValorAnterior
+        $applied = Test-GonixRegistrySnapshot -Actual $actual -Exists (-not $pending.Eliminar) -Type $pending.TipoNuevo -Value $pending.ValorNuevo
+        if ($applied) {
+            Write-History -Lista ($history + @($entry))
+        }
+        elseif (-not $unchanged) {
+            $message = TF "El valor '{0}' en '{1}' cambió fuera de Gonix. Se conservó el valor actual." @($entry.Nombre, $entry.Ruta)
+            if (-not $ConfirmarDescarte) { throw $message }
+            Write-Warn $message
+            if (-not (Confirm-Gonix '¿Descartar el registro de recuperación pendiente y conservar el valor actual?')) {
+                throw $message
+            }
+        }
+        Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        if ($applied) { return 'registrado' }
+        if ($unchanged) { return 'sin-cambios' }
+        return 'descartado'
+    }
+}
+
+function Resolve-GonixOptionalFeatureChange {
+    param([switch]$ConfirmarDescarte)
+
+    $path = Get-GonixPendingFeaturePath
+    if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
+    Invoke-WithHistoryLock {
+        if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { return }
+        if (-not (Test-GonixTrustedHistoryOwner -Path $path)) { throw 'El registro de recuperación no es de confianza.' }
+        $pending = Read-JsonObject -Ruta $path
+        $entry = $pending.Entrada
+        if ($pending.Version -ne 1 -or $entry.Tipo -cne 'windows-feature' -or
+            $entry.OperacionId -cnotmatch '^[0-9a-f]{32}$' -or
+            $entry.EstadoNuevo -notin @('Enabled','Disabled') -or $entry.EstadoNuevo -eq $entry.EstadoAnterior) {
+            throw 'El registro de recuperación de la función opcional tiene un formato inválido.'
+        }
+        Test-HistoryEntryMatchesCatalog -Entrada $entry
+        $history = @(Read-GonixRecoveryHistory)
+        if ($entry.OperacionId -in $history.OperacionId) {
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+            return 'registrado'
+        }
+
+        $actual = [string](Get-WindowsOptionalFeature -Online -FeatureName $entry.FeatureName -ErrorAction Stop).State
+        if (-not $actual) { throw "No se pudo verificar el estado de '$($entry.FeatureName)'." }
+        if ($actual -in 'EnablePending', 'DisablePending') {
+            Write-Warn (TF "Reiniciá Windows para completar la recuperación de '{0}'." @($entry.FeatureName))
+            return 'reinicio-pendiente'
+        }
+        if ($actual -eq $entry.EstadoNuevo) {
+            Write-History -Lista ($history + @($entry))
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+            return 'registrado'
+        }
+        if ($actual -ne $entry.EstadoAnterior) {
+            $message = TF "La función '{0}' está en un estado distinto al esperado. Se conservó el estado actual." @($entry.FeatureName)
+            if (-not $ConfirmarDescarte) { throw $message }
+            Write-Warn $message
+            if (-not (Confirm-Gonix '¿Descartar el registro de recuperación de la función y conservar su estado actual?')) { throw $message }
+            Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+            return 'descartado'
+        }
+        Remove-Item -LiteralPath $path -Force -ErrorAction Stop
+        return 'sin-cambios'
+    }
+}
+
+function Assert-GonixOptionalFeatureRecoveryComplete {
+    if ((Resolve-GonixOptionalFeatureChange) -eq 'reinicio-pendiente') {
+        throw 'Reiniciá Windows para completar la recuperación antes de modificar el historial.'
     }
 }
 
@@ -393,6 +567,12 @@ function Undo-Tweak {
     param([string]$TweakId)
 
     Invoke-WithHistoryLock {
+        [void](Resolve-GonixRegistryChange)
+        Assert-GonixOptionalFeatureRecoveryComplete
+        [void](Resolve-GonixManualServiceChange)
+        [void](Resolve-GonixUltimatePowerPlan)
+        [void](Resolve-GonixCoreParkingChange)
+        [void](Resolve-GonixDnsChange)
         $todas = @(Read-History)
         $ultimoCandidato = $null
         foreach ($entrada in $todas) {
@@ -446,6 +626,12 @@ function Undo-Lote {
     )
 
     Invoke-WithHistoryLock {
+        [void](Resolve-GonixRegistryChange)
+        Assert-GonixOptionalFeatureRecoveryComplete
+        [void](Resolve-GonixManualServiceChange)
+        [void](Resolve-GonixUltimatePowerPlan)
+        [void](Resolve-GonixCoreParkingChange)
+        [void](Resolve-GonixDnsChange)
         $todas = @(Read-History)
         $resto = New-Object System.Collections.Generic.List[object]
         $ok = 0

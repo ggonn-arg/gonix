@@ -361,8 +361,15 @@ function Get-RegState {
 function Test-RegValueEqual {
     param($Actual, $Deseado, [string]$Tipo = 'DWord')
     $d = ConvertTo-RegistryValue -Valor $Deseado -Tipo $Tipo
-    if ($d -is [array]) { return ((@($Actual) -join ',') -eq (@($d) -join ',')) }
-    return ($Actual -eq $d)
+    if ($d -is [array]) {
+        $values = @($Actual)
+        if ($values.Count -ne $d.Count) { return $false }
+        for ($i = 0; $i -lt $d.Count; $i++) {
+            if ($values[$i] -cne $d[$i]) { return $false }
+        }
+        return $true
+    }
+    return ($Actual -ceq $d)
 }
 
 function Set-RegValue {

@@ -22,7 +22,18 @@ Las versiones son hitos previstos. Cada hito requiere pruebas de aplicación, re
 - [x] Vista previa de perfiles e importaciones, exclusión de instancias simultáneas y restauración del historial completo.
 - [x] Comprobar que Windows registre el punto de restauración. Configurar pruebas y cobertura en PowerShell 5.1 y 7 para bloquear publicaciones fallidas.
 - [ ] Ampliar la vista previa a operaciones de mantenimiento y acciones internas. Comprobar compatibilidad, conflictos, aplicación y reversión.
-- [ ] Recuperar operaciones interrumpidas y probar migraciones del historial, Windows 10 y 11 en instalaciones limpias, y equipos de distintas configuraciones.
+- [x] Recuperar ajustes interrumpidos del registro del catálogo y probar reintentos y conflictos con cambios externos.
+- [x] Recuperar cambios interrumpidos en funciones opcionales de Windows, incluidos los estados pendientes de reinicio.
+- [x] Recuperar cambios interrumpidos a inicio manual en los servicios del catálogo.
+- [x] Recuperar el plan Máximo rendimiento aunque se interrumpa su creación o activación.
+- [x] Recuperar y deshacer Core Parking en el plan original, conservando el plan activo elegido por el usuario.
+- [x] Recuperar la aplicación de DNS de Cloudflare por adaptador y restaurar su modo IPv4 original.
+- [x] Mostrar los servicios y las carpetas que cambiará la reparación de Windows Update. Recuperar los servicios después de una interrupción.
+- [ ] Extender la recuperación a otras acciones internas y de mantenimiento. Probar migraciones del historial, Windows 10 y 11 en instalaciones limpias, y equipos de distintas configuraciones.
+
+La candidata 1.1.0 pasó 123 pruebas en PowerShell 5.1 y 7 y la prueba local del lanzador con Microsoft Defender activo. Las pruebas en instalaciones limpias se omitieron para este ciclo y quedan pendientes.
+
+Para validar el arranque del candidato en cada instalación limpia, ejecutar `Tests/Invoke-GonixLauncherSmoke.ps1` desde Windows PowerShell como administrador con `-PackagePath` apuntando al ZIP, `-ExpectedReleaseTag v1.1.0` y `-RequireDefender`. El script prueba el comando `irm` con una descarga simulada del ZIP candidato, comprueba el perfil recomendado y registra la compilación de Windows y el resultado de Defender.
 
 ## 1.2.0 · Arquitectura y pruebas
 
