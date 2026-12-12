@@ -6,11 +6,12 @@
 
   const api = 'https://api.github.com/repos/ggonn-arg/gonix';
   const repository = 'https://github.com/ggonn-arg/gonix';
-  const cacheKey = 'gonix-public-stats-v1';
+  const cacheKey = 'gonix-public-stats-v2';
   const cacheLifetime = 30 * 60 * 1000;
-  const packages = new Set(['gonix.zip', 'gonix-winget.zip']);
-  const countFormat = new Intl.NumberFormat('es-AR');
+  const english = document.documentElement.lang === 'en';
+  const countFormat = new Intl.NumberFormat(english ? 'en' : 'es-AR');
   const status = document.getElementById('stats-status');
+  const updated = document.getElementById('stats-updated');
   const isCount = value => Number.isSafeInteger(value) && value >= 0;
   const isStableTag = value => typeof value === 'string' && /^v\d+\.\d+\.\d+$/.test(value);
 
@@ -42,9 +43,8 @@
 
   async function getDownloads() {
     const pages = new Set();
-    const assets = new Set();
+    const counter = createGonixDownloadCounter();
     let url = `${api}/releases?per_page=100`;
-    let downloads = 0;
 
     while (url) {
       const page = new URL(url);
@@ -52,20 +52,10 @@
       if (page.origin !== 'https://api.github.com' || !validPath || pages.has(page.href)) throw new Error('Invalid release pagination');
       pages.add(page.href);
       const { data, next } = await request(page.href);
-      if (!Array.isArray(data)) throw new Error('Invalid releases');
-      for (const release of data) {
-        if (release.draft) continue;
-        if (!Array.isArray(release.assets)) throw new Error('Invalid release assets');
-        for (const asset of release.assets) {
-          if (!packages.has(asset.name) || assets.has(asset.id)) continue;
-          if (!isCount(asset.id) || !isCount(asset.download_count)) throw new Error('Invalid package count');
-          assets.add(asset.id);
-          downloads += asset.download_count;
-        }
-      }
+      counter.add(data);
       url = next;
     }
-    return downloads;
+    return counter.result();
   }
 
   function display(id, value) {
@@ -82,7 +72,14 @@
   }
 
   const sources = {
-    downloads: { load: getDownloads, valid: isCount, show: value => display('stats-downloads', value) },
+    downloads: {
+      load: getDownloads,
+      valid: value => value && isCount(value.standard) && isCount(value.winget) && isCount(value.total) && value.standard + value.winget === value.total,
+      show: value => {
+        display('stats-downloads', value.total);
+        document.getElementById('stats-breakdown').textContent = 'ZIP: ' + countFormat.format(value.standard) + ' · WinGet: ' + countFormat.format(value.winget);
+      }
+    },
     repo: {
       load: async () => {
         const { data } = await request(api);
@@ -94,13 +91,17 @@
     version: {
       load: async () => (await request(`${api}/releases/latest`)).data.tag_name,
       valid: isStableTag,
-      show: value => display('stats-version', value)
+      show: value => {
+        display('stats-version', value);
+        const hero = document.querySelector('[data-current-release]');
+        if (hero) hero.textContent = value;
+      }
     }
   };
 
   async function refresh() {
     grid.setAttribute('aria-busy', 'true');
-    status.textContent = 'Consultando estadísticas…';
+    status.textContent = english ? 'Loading statistics…' : 'Consultando estadísticas…';
     const updates = await Promise.all(Object.entries(sources).map(async ([key, source]) => {
       const saved = cache[key];
       const age = Date.now() - saved?.time;
@@ -121,9 +122,19 @@
     try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch { /* Storage may be disabled. */ }
     grid.setAttribute('aria-busy', 'false');
     const notices = [];
-    if (updates.includes('stale')) notices.push('Los datos guardados pueden estar desactualizados.');
-    if (updates.includes('missing')) notices.push('Hay estadísticas de GitHub que no se pudieron cargar.');
+    if (updates.includes('stale')) notices.push(english ? 'Saved data may be out of date.' : 'Los datos guardados pueden estar desactualizados.');
+    if (updates.includes('missing')) notices.push(english ? 'Some GitHub statistics could not be loaded.' : 'Hay estadísticas de GitHub que no se pudieron cargar.');
     status.textContent = notices.join(' ');
+    const timestamps = Object.entries(sources).filter(([key, source]) =>
+      Number.isFinite(cache[key]?.time) && cache[key].time <= Date.now() && source.valid(cache[key].value))
+      .map(([key]) => cache[key].time);
+    if (timestamps.length) {
+      const oldest = new Date(Math.min(...timestamps));
+      updated.dateTime = oldest.toISOString();
+      updated.textContent = (english ? 'Oldest reading: ' : 'Consulta más antigua: ') +
+        new Intl.DateTimeFormat(english ? 'en' : 'es-AR', { dateStyle: 'medium', timeStyle: 'short' }).format(oldest);
+      updated.hidden = false;
+    }
   }
 
   void refresh();

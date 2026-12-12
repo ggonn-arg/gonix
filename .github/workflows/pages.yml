@@ -9,7 +9,15 @@ on:
       - 'docs/**'
       - 'tweaks/**'
       - 'profiles/**'
+      - locales/en-US.json
       - tools/build-chat-catalog.cjs
+      - tools/build-gonix-guides.cjs
+      - tools/gonix-guides-content.cjs
+      - tools/gonix-web-catalog-manifest.json
+      - tools/test-gonix-i18n.cjs
+      - tools/test-gonix-editorial.cjs
+      - tools/gonix-ads-config.cjs
+      - tools/test-gonix-ads.cjs
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -33,12 +41,19 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Prepare site
         shell: bash
         run: |
           sed '1s/^\xEF\xBB\xBF//' Lanzador.ps1 > docs/win.txt
-          node tools/build-chat-catalog.cjs
+          git cat-file -e f63f448dc9fd39d3dceff5a7bc6b957caefa1078^{commit}
+          test "$(git rev-parse refs/tags/v1.1.0^{commit})" = "f63f448dc9fd39d3dceff5a7bc6b957caefa1078"
+          node tools/build-chat-catalog.cjs --check
+          node tools/build-gonix-guides.cjs --check
+          node tools/test-gonix-i18n.cjs
+          node tools/test-gonix-editorial.cjs
+          node tools/test-gonix-ads.cjs
 
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5

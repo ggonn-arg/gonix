@@ -18,6 +18,16 @@
     settings.setAttribute('aria-expanded', String(show));
   }
 
+  function campaign() {
+    const query = new URLSearchParams(location.search);
+    const source = query.get('utm_source');
+    const medium = query.get('utm_medium');
+    const name = query.get('utm_campaign');
+    if (!['hackernews', 'reddit', 'alternativeto', 'devto', 'github', 'sourceforge'].includes(source) ||
+        !['community', 'referral'].includes(medium) || !/^gonix-(?:guide|release-v\d{1,4}\.\d{1,4}\.\d{1,4})$/i.test(name ?? '')) return {};
+    return { campaign_source: source, campaign_medium: medium, campaign_name: name };
+  }
+
   function start() {
     if (loaded) return;
     loaded = true;
@@ -26,7 +36,12 @@
     window.gtag = function () { window.dataLayer.push(arguments); };
     gtag('consent', 'default', {analytics_storage:'granted', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
     gtag('js', new Date());
-    gtag('config', id, {allow_google_signals:false, allow_ad_personalization_signals:false, page_location:location.origin + location.pathname});
+    gtag('config', id, {
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      page_location: location.origin + location.pathname,
+      ...campaign()
+    });
     const script = document.createElement('script');
     script.async = true;
     script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
@@ -35,7 +50,11 @@
       if (consent !== 'yes' || !(event.target instanceof Element)) return;
       const link = event.target.closest('a');
       if (event.target.closest('#copy')) gtag('event','copy_install_command');
+      if (event.target.closest('[data-copy-source="winget-install"]')) gtag('event','copy_winget_install_command');
       if (link && link.href === 'https://github.com/ggonn-arg/gonix/releases/latest') gtag('event','download_link_click');
+      if (link && link.matches('[data-sourceforge]')) gtag('event','sourceforge_files_click');
+      if (link && link.matches('[data-track-doc]')) gtag('event','documentation_link_click');
+      if (link && link.closest('.language') && link.hreflang) gtag('event','language_link_click', { language: link.hreflang });
       if (link && link.matches('[data-chat-support]')) gtag('event','donation_link_click');
     });
   }

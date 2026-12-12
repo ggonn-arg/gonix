@@ -1,0 +1,29 @@
+{
+  "release": {
+    "version": "1.1.0",
+    "commit": "f63f448dc9fd39d3dceff5a7bc6b957caefa1078"
+  },
+  "counts": {
+    "tweaks": 45,
+    "profiles": 6,
+    "apps": 55
+  },
+  "inputs": {
+    "tweaks/privacidad.json": "32f5ffa1202c97cdb9e8781927d9039862d7529d656678903bf3d9e5f0da8384",
+    "tweaks/sistema.json": "63b2ed524c8e046ae6eb6bc804ca7b690fdf766f1496aca8775e0a2f6c332ec2",
+    "tweaks/rendimiento.json": "45b1703253a18dd10781d9b8f4b13ecc68f37b6b89f5874af992559ff6204f03",
+    "tweaks/avanzado.json": "f14bf0ccb203f011d2ce0e149f3fc136e4ceae7021bf0f53e6c4238de58108ab",
+    "profiles/gaming-avanzado.json": "eee757ede4e92ffc8905f88cc3f927000b5083e5f17b345574e26cf31fdddfbe",
+    "profiles/gaming.json": "c6b11521a1e2139abf0804ba9a774e02ca34ae31eb5010a646ab925947c39255",
+    "profiles/notebook.json": "7c6c43d3fff4544dda6f0167212404687b2991be324cea2e5e0477df6d9e26f0",
+    "profiles/oficina.json": "47d7678fa6d106c35ca842f9d892a04776a4761b08a3ca6cdcd1097d1e83f6b2",
+    "profiles/privacidad-total.json": "718b888abfa19492521929b817e97c3168efb95ce962a7d3c7b228ceb49a15d5",
+    "profiles/recomendado.json": "119428a32351f6f127a0bcc43ee3450486f80b80a076c5b3a3d8d977055e09a5",
+    "tweaks/apps.json": "1fd619f06478eda7cf9d3dd2b18fce1f893b87288610bec7e47bdae8bb65b5ff",
+    "locales/en-US.json": "838ecdaf39e70bcdfafc8b43813ba03fd278a86f278cecff7e642d3bff1d8186"
+  },
+  "outputs": {
+    "docs/chat-catalog.js": "6454bc57c29fbc8a6a2542e5f66d78fa6e5f8d9423739a9195bb6c7f74ef5e4f",
+    "docs/es/chat-catalog.js": "6ca52cc86c27b8b2e533802e5345351f3b7c30437b95075932731b719206333b"
+  }
+}

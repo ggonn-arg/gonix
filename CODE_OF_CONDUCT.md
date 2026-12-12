@@ -1,4 +1,16 @@
-# Código de conducta
+# Gonix code of conduct
+
+**English** · [Español](#español)
+
+Treat people respectfully, offer specific feedback, and welcome differences in experience, identity, and opinion. Discuss technical decisions in terms of the work and its effects.
+
+Harassment, insults, threats, discrimination, unsolicited sexual content, and sharing personal information without consent are unacceptable in project spaces.
+
+To report a violation, ask the [maintainer](https://github.com/ggonn-arg/gonix) for a private contact method or use GitHub’s reporting tools. Keep personal information out of public issues. The maintainer may ask for clarification, remove content, or restrict participation according to severity and repeated conduct.
+
+## Español
+
+### Código de conducta
 
 Tratamos a las personas con respeto, damos feedback concreto y aceptamos diferencias de experiencia, identidad y opinión. Las decisiones técnicas se discuten sobre el trabajo y sus efectos.
 
