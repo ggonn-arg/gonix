@@ -1,18 +1,20 @@
 ---
-name: Reportar un error
-about: Ayudanos a reproducir un problema con Gonix
+name: Bug report / Reportar un error
+about: Help reproduce a Gonix issue / Ayudanos a reproducir un problema de Gonix
 ---
 
-## Entorno
+For vulnerabilities, follow the [private reporting instructions](https://github.com/ggonn-arg/gonix/blob/main/SECURITY.md). Para vulnerabilidades, seguí las [instrucciones de reporte privado](https://github.com/ggonn-arg/gonix/blob/main/SECURITY.md#español).
 
-- Versión de Gonix y método de instalación
-- Edición y compilación de Windows
-- Versión de PowerShell
+## Environment / Entorno
 
-## Cómo reproducirlo
+- Gonix version and installation method / Versión de Gonix y método de instalación
+- Windows edition and build / Edición y compilación de Windows
+- PowerShell version / Versión de PowerShell
 
-Indicá el menú, el comando o el identificador del ajuste y describí los pasos.
+## Steps to reproduce / Cómo reproducirlo
 
-## Resultado esperado y observado
+Name the menu, command, or setting ID and list the steps. / Indicá el menú, el comando o el ID del ajuste y enumerá los pasos.
 
-Incluí los errores relevantes. Quitá credenciales, nombres de usuario y otros datos personales.
+## Expected and observed results / Resultado esperado y observado
+
+Include relevant error messages. Remove credentials, usernames, and other personal data. / Incluí los errores relevantes. Quitá credenciales, nombres de usuario y otros datos personales.

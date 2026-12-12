@@ -1,5 +1,21 @@
 'use strict';
 
+const siteEnglish = document.documentElement.lang === 'en';
+const siteText = (spanish, english) => siteEnglish ? english : spanish;
+const stickyHeader = document.querySelector('.header');
+if (stickyHeader && 'ResizeObserver' in window) {
+  const headerObserver = new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--header-size', `${stickyHeader.offsetHeight}px`);
+  });
+  headerObserver.observe(stickyHeader);
+}
+const wingetOptions = document.getElementById('winget');
+document.querySelector('[data-open-winget]')?.addEventListener('click', () => {
+  if (wingetOptions) wingetOptions.open = true;
+});
+const englishGroups = { privacidad: 'Privacy', sistema: 'System', rendimiento: 'Performance', avanzado: 'High-risk tweaks' };
+const englishRisks = { bajo: 'low', medio: 'medium', alto: 'high' };
+const englishRequirements = { reinicio: 'restart', sesion: 'sign-out' };
 const catalog = window.gonixChatCatalog;
 if (catalog) {
   const search = document.getElementById('catalog-search');
@@ -10,13 +26,14 @@ if (catalog) {
 
   document.getElementById('catalog-filters').hidden = false;
   document.getElementById('catalog-totals').textContent =
-    `${catalog.tweaks.length} ajustes, ${catalog.profiles.length} perfiles y ${catalog.apps.length} aplicaciones`;
+    siteText(`${catalog.tweaks.length} ajustes, ${catalog.profiles.length} perfiles y ${catalog.apps.length} aplicaciones`,
+      `${catalog.tweaks.length} tweaks, ${catalog.profiles.length} profiles, and ${catalog.apps.length} apps`);
 
   function renderCatalog() {
     const query = normalize(search.value.trim());
     const matches = catalog.tweaks.filter((tweak) =>
       (!risk.value || tweak.riesgo === risk.value) &&
-      normalize([tweak.id, tweak.nombre, tweak.descripcion, tweak.categoria].join(' ')).includes(query));
+      normalize([tweak.id, tweak.nombre, tweak.descripcion, siteText(tweak.categoria, englishGroups[tweak.categoria])].join(' ')).includes(query));
     list.replaceChildren(...matches.map((tweak) => {
       const item = document.createElement('li');
       const disclosure = document.createElement('details');
@@ -25,13 +42,14 @@ if (catalog) {
       const meta = document.createElement('p');
       summary.textContent = tweak.nombre;
       description.textContent = tweak.descripcion;
-      meta.textContent = `${tweak.categoria} · riesgo ${tweak.riesgo}` +
-        (tweak.requiere ? ` · requiere ${tweak.requiere}` : '');
+      meta.textContent = siteText(`${tweak.categoria} · riesgo ${tweak.riesgo}`,
+        `${englishGroups[tweak.categoria]} · ${englishRisks[tweak.riesgo]} risk`) +
+        (tweak.requiere ? siteText(` · requiere ${tweak.requiere}`, ` · requires ${englishRequirements[tweak.requiere]}`) : '');
       disclosure.append(summary, description, meta);
       item.append(disclosure);
       return item;
     }));
-    count.textContent = matches.length === 1 ? '1 ajuste' : `${matches.length} ajustes`;
+    count.textContent = matches.length === 1 ? siteText('1 ajuste', '1 tweak') : siteText(`${matches.length} ajustes`, `${matches.length} tweaks`);
   }
 
   search.addEventListener('input', renderCatalog);
@@ -50,8 +68,8 @@ copy.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(command.textContent);
     copy.dataset.copied = '';
-    copy.firstChild.nodeValue = 'Copiado ';
-    status.textContent = 'Comando copiado al portapapeles.';
+    copy.firstChild.nodeValue = siteText('Copiado ', 'Copied ');
+    status.textContent = siteText('Comando copiado al portapapeles.', 'Command copied to the clipboard.');
   } catch {
     const selection = window.getSelection();
     if (selection) {
@@ -61,14 +79,33 @@ copy.addEventListener('click', async () => {
       selection.addRange(range);
     }
     delete copy.dataset.copied;
-    copy.firstChild.nodeValue = 'Copiar comando ';
-    status.textContent = 'Copiá el comando seleccionado manualmente.';
+    copy.firstChild.nodeValue = siteText('Copiar comando ', 'Copy command ');
+    status.textContent = siteText('Copiá el comando seleccionado manualmente.', 'Copy the selected command manually.');
   }
   copyTimer = setTimeout(() => {
     delete copy.dataset.copied;
-    copy.firstChild.nodeValue = 'Copiar comando ';
+    copy.firstChild.nodeValue = siteText('Copiar comando ', 'Copy command ');
   }, 1800);
 });
+
+for (const button of document.querySelectorAll('[data-copy-source]')) {
+  const snippet = document.getElementById(button.dataset.copySource);
+  const feedback = document.getElementById('winget-copy-status');
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(snippet.textContent);
+      feedback.textContent = siteText('Comando copiado al portapapeles.', 'Command copied to the clipboard.');
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(snippet);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      feedback.textContent = siteText('Copiá el comando seleccionado manualmente.', 'Copy the selected command manually.');
+    }
+  });
+}
 
 if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const observer = new IntersectionObserver((entries) => {
@@ -89,15 +126,15 @@ const profileItems = [...profileScreen.querySelectorAll('li')];
 const detailsByProfile = {
   gaming: {
     summary: profileDetail.textContent,
-    items: ['Modo Juego activado', 'Grabación en segundo plano desactivada', 'Menos procesos de Edge']
+    items: profileItems.map((item) => item.textContent)
   },
   oficina: {
-    summary: 'Oficina muestra las extensiones de archivo y limita los procesos de Edge en segundo plano.',
-    items: ['Extensiones de archivo visibles', 'Menos procesos de Edge', 'Historial de actividad desactivado']
+    summary: siteText('Oficina muestra las extensiones de archivo y limita los procesos de Edge en segundo plano.', 'Office shows file extensions and limits Edge background processes.'),
+    items: siteText(['Extensiones de archivo visibles', 'Menos procesos de Edge', 'Historial de actividad desactivado'], ['File extensions visible', 'Fewer Edge background processes', 'Activity history disabled'])
   },
   notebook: {
-    summary: 'Notebook limita algunas apps en segundo plano y conserva la hibernación.',
-    items: ['Apps en segundo plano limitadas', 'Hibernación sin cambios', 'Plan de energía sin cambios']
+    summary: siteText('Notebook limita algunas apps en segundo plano y conserva la hibernación.', 'Laptop limits some background apps and keeps hibernation available.'),
+    items: siteText(['Apps en segundo plano limitadas', 'Hibernación sin cambios', 'Plan de energía sin cambios'], ['Limited background apps', 'Hibernation preserved', 'Power plan preserved'])
   }
 };
 
@@ -187,7 +224,7 @@ function updateBackground() {
 }
 
 function scheduleBackgroundUpdate() {
-  if (scrollFrame === undefined) scrollFrame = requestAnimationFrame(updateBackground);
+  if (scrollFrame === undefined && !document.hidden) scrollFrame = requestAnimationFrame(updateBackground);
 }
 
 
@@ -195,4 +232,5 @@ function scheduleBackgroundUpdate() {
 window.addEventListener('scroll', scheduleBackgroundUpdate, { passive: true });
 window.addEventListener('resize', scheduleBackgroundUpdate);
 reducedMotion.addEventListener('change', scheduleBackgroundUpdate);
+document.addEventListener('visibilitychange', scheduleBackgroundUpdate);
 updateBackground();

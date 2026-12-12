@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-jFq7Yurqa8qT+ZPYm0xzm/ydEU4K6fOo5Y0nniDMQTM=' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://www.googletagmanager.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cómo instalar Gonix, revisar perfiles, quitar aplicaciones preinstaladas y verificar los paquetes oficiales desde PowerShell o WinGet.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Gonix">
+  <meta property="og:title" content="Guía de Gonix para Windows 11">
+  <meta property="og:description" content="Cómo instalar Gonix, revisar perfiles, quitar aplicaciones preinstaladas y verificar los paquetes oficiales desde PowerShell o WinGet.">
+  <meta property="og:url" content="https://ggonn-arg.github.io/gonix/es/guia/">
+  <meta property="og:image" content="https://ggonn-arg.github.io/gonix/hero-gonix.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://ggonn-arg.github.io/gonix/es/guia/">
+  <link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guia/">
+  <link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guide/">
+  <link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guide/">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../site.css?v=espaciado">
+  <script defer src="../../analytics.js?v=campanas"></script>
+  <title>Guía de Gonix para Windows 11</title>
+  <meta name="twitter:title" content="Guía de Gonix para Windows 11">
+  <meta name="twitter:description" content="Cómo instalar Gonix, revisar perfiles, quitar aplicaciones preinstaladas y verificar los paquetes oficiales desde PowerShell o WinGet.">
+  <meta name="twitter:image" content="https://ggonn-arg.github.io/gonix/hero-gonix.jpg">
+  <meta property="og:locale" content="es_AR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:image:width" content="1122">
+  <meta property="og:image:height" content="1402">
+  <meta property="og:image:alt" content="Llave azul con un símbolo de terminal">
+  <meta name="twitter:image:alt" content="Llave azul con un símbolo de terminal">
+  <script defer src="../../language-routes.js"></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","url":"https://ggonn-arg.github.io/gonix/es/guia/","inLanguage":"es-AR","name":"Guía de Gonix para Windows 11","description":"Cómo instalar Gonix, revisar perfiles, quitar aplicaciones preinstaladas y verificar los paquetes oficiales desde PowerShell o WinGet."}</script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Ir al contenido</a>
+  <header class="header"><div class="frame nav">
+    <a class="wordmark" href="../"><img class="mark" src="../../favicon.svg" width="33" height="33" alt="">gonix</a>
+    <div class="language" role="group" aria-label="Idioma"><span aria-current="true">ES</span><a href="../../guide/" hreflang="en" lang="en" aria-label="English">EN</a></div>
+  </div></header>
+  <main class="frame privacy" id="contenido" tabindex="-1">
+    <h1>Guía de Gonix para Windows 11</h1>
+    <p><a href="../guias/" data-track-doc>Ver las guías técnicas</a></p>
+    <p>Gonix es una herramienta gratuita y de código abierto de <a href="https://github.com/ggonn-arg">ggonn-arg</a>. Reúne ajustes de privacidad y gaming, limpieza, desinstalación de apps preinstaladas seleccionadas (debloat) y gestión de aplicaciones mediante WinGet.</p>
+<section id="requisitos"><h2>Requisitos y límites</h2><p>Usá Windows PowerShell 5.1 con permisos de administrador. Gonix está pensado para Windows 11. En Windows 10 algunos ajustes son exclusivos de Windows 11 y pueden omitirse. Las funciones que instalan o actualizan apps necesitan WinGet, incluido en App Installer.</p></section>
+<section id="instalar"><h2>Instalación y actualización</h2><p>Desde <a href="https://github.com/ggonn-arg/gonix/releases">GitHub Releases</a>, descargá y extraé todo <code>gonix.zip</code> en una carpeta. Revisá el paquete y abrí <code>Gonix.bat</code>. El comando de la portada trae la última versión estable e inicia el lanzador. Para actualizar una copia manual, prepará una carpeta nueva con el ZIP reciente.</p>
+<pre><code>winget show --id Gonix.Gonix --exact
+winget install --id Gonix.Gonix --exact
+winget upgrade --id Gonix.Gonix --exact</code></pre>
+<p>WinGet puede ofrecer una versión distinta a la de GitHub. Si instalaste mediante WinGet, podés desinstalar con <code>winget uninstall --id Gonix.Gonix --exact</code>. Si usaste un ZIP, podés retirar la carpeta extraída. Revisá y deshacé primero los ajustes que quieras restaurar.</p>
+<figure class="guide-screenshot">
+  <a class="screenshot-link" href="../../capturas/winget.webp">
+    <img src="../../capturas/winget.webp" width="580" height="293" alt="Menú de programas y actualizaciones con categorías de software y opciones de WinGet" loading="lazy" decoding="async">
+  </a>
+  <figcaption>Menú de aplicaciones y actualizaciones en Gonix v1.1.0</figcaption>
+</figure>
+</section>
+<section id="primeros-pasos"><h2>Perfiles y ajustes manuales</h2><p>Empezá por la vista previa de Recomendado. Gaming, Oficina, Notebook y Privacidad total agrupan cambios con objetivos distintos. Revisá el riesgo de cada ajuste y si requiere reiniciar Windows o cerrar sesión. Los perfiles avanzados pueden modificar el plan de energía y otros valores sensibles. Si querés cambiar una sola opción, consultá su detalle desde el catálogo del programa.</p>
+<p>Para revisar un perfil sin aplicar los ajustes, abrí PowerShell en la carpeta de Gonix y ejecutá <code>.\Gonix.ps1 -Profile recomendado -DryRun</code>. El plan JSON muestra el riesgo, los requisitos y los valores cuando se pueden leer. Las restricciones y los conflictos aparecen antes de aplicar cambios.</p>
+<figure class="guide-screenshot">
+  <a class="screenshot-link" href="../../capturas/privacidad.webp">
+    <img src="../../capturas/privacidad.webp" width="736" height="384" alt="Lista de ajustes de privacidad y leyenda que distingue los cambios aplicados de los pendientes" loading="lazy" decoding="async">
+  </a>
+  <figcaption>Ajustes de privacidad en Gonix v1.1.0</figcaption>
+</figure>
+<p><a href="../#capturas">Ver todas las capturas de Gonix</a></p>
+</section>
+<section id="historial"><h2>Historial, limpieza y debloat</h2><p>El historial de Gonix permite revertir ajustes compatibles y los lotes que registró. La eliminación de apps, la limpieza de archivos y las reparaciones no se deshacen con ese historial. Una app preinstalada quitada puede reinstalarse desde Microsoft Store si está disponible.</p></section>
+<section id="seguridad"><h2>Origen e integridad del paquete</h2><p>Verificá el archivo concreto que descargaste. Para el ZIP estándar, compará el resultado de <code>Get-FileHash .\gonix.zip -Algorithm SHA256</code> con <code>gonix.zip.sha256</code> del mismo release. La certificación de procedencia permite verificar qué workflow de GitHub produjo el ZIP.</p><p><a href="../guias/verificar-descarga-sha256/" data-track-doc>Seguí la guía de verificación SHA-256</a> · <a href="https://github.com/ggonn-arg/gonix/blob/main/SECURITY.md#español">Reportar una vulnerabilidad</a></p></section>
+<section id="analisis"><h2>Informe de VirusTotal de v1.1.0</h2><p>El 12 de diciembre de 2026, el informe público de VirusTotal para el <code>gonix.zip</code> estándar de v1.1.0 mostraba <strong>0 detecciones de 65 proveedores de seguridad</strong>. El informe indicaba que su último análisis había sido cuatro días antes. Su SHA-256 coincide con el archivo verificado del release: <code>35c6d48427e446a43204a5c7872bd8b428936ed1ac47d7d72413200a16775a79</code>.</p><p><a href="https://www.virustotal.com/gui/file/35c6d48427e446a43204a5c7872bd8b428936ed1ac47d7d72413200a16775a79">Ver el informe de VirusTotal de gonix.zip</a>. Es una observación histórica, no una garantía de seguridad ni un resultado aplicable al ZIP portable de WinGet o a futuras versiones.</p></section>
+<section id="ayuda"><h2>Solución de problemas y contribuciones</h2><p>Ante un error de descarga o una diferencia de SHA-256, descargá el archivo de nuevo desde el release oficial. Si WinGet no responde, revisá App Installer. Para reportar un problema, incluí tu versión de Windows, la versión de Gonix y los pasos, con los datos personales quitados.</p><p><a href="https://github.com/ggonn-arg/gonix/issues">Reportar un error</a> · <a href="https://github.com/ggonn-arg/gonix/blob/main/CONTRIBUTING.md#español">Guía de contribución</a></p></section>
+  </main>
+  <footer class="frame footer">
+    <a href="../">Volver a Gonix</a>
+    <a href="../privacidad/">Privacidad</a>
+    <button id="analytics-settings" class="pill" type="button" aria-controls="analytics-consent" aria-expanded="false" hidden>Preferencias de estadísticas</button>
+    <section id="analytics-consent" aria-label="Preferencias de estadísticas" hidden>
+      <p>Elegí si querés compartir estadísticas de uso de esta página con Google Analytics.</p>
+      <button id="analytics-accept" class="pill" type="button">Aceptar estadísticas</button>
+      <button id="analytics-reject" class="pill" type="button">Rechazar estadísticas</button>
+    </section>
+  </footer>
+</body>
+</html>

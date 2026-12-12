@@ -1,6 +1,9 @@
 'use strict';
 
 (() => {
+  const english = document.documentElement.lang === 'en';
+  const text = (es, en) => english ? en : es;
+  const matches = (query, es, en) => text(es, en).test(query);
   const launch = document.querySelector('.chat-launch');
   const panel = document.getElementById('gonix-chat');
   const close = panel.querySelector('.chat-close');
@@ -224,7 +227,15 @@
       choices: ['install', 'profiles', 'undo'], diagnostic: true
     }
   ];
-  const byKey = new Map(answers.map((answer) => [answer.key, answer]));
+  const localizedAnswers = answers.map((answer) => {
+    const translation = english && window.gonixEnglishHelp?.[answer.key];
+    if (!translation) return answer;
+    return {
+      ...answer, ...translation,
+      links: answer.links?.map((link, index) => ({ ...link, label: translation.links?.[index] || link.label }))
+    };
+  });
+  const byKey = new Map(localizedAnswers.map((answer) => [answer.key, answer]));
   const suggestions = ['install', 'profiles', 'undo'];
   let resolved = false;
   let awaitingResolution = false;
@@ -241,12 +252,14 @@
   }
 
   const catalog = window.gonixChatCatalog || { tweaks: [], profiles: [], apps: [] };
-  const catalogGroups = {
+  const source = repo + '/blob/' + catalog.release?.commit;
+  const catalogGroups = text({
     privacidad: 'Privacidad',
     sistema: 'Sistema',
     rendimiento: 'Rendimiento',
     avanzado: 'Zona de peligro'
-  };
+  }, { privacidad: 'Privacy', sistema: 'System', rendimiento: 'Performance', avanzado: 'High-risk tweaks' });
+  const riskLabel = (risk) => text(risk, { bajo: 'low', medio: 'medium', alto: 'high' }[risk]);
   const catalogAliases = {
     'gpu-scheduling': ['hags', 'programacion gpu', 'aceleracion gpu'],
     'enable-game-mode': ['modo juego', 'game mode'],
@@ -262,13 +275,14 @@
     ...catalog.profiles.map((entry) => ({ ...entry, kind: 'profile' }))
   ];
   const tweakById = new Map(catalog.tweaks.map((entry) => [entry.id, entry]));
-  const ignoredWords = new Set('como que cual cuales donde para del de la las el los un una con sin y por ver ajuste ajustes tweak tweaks perfil perfiles windows gonix sirve hace cambiar hace nombre'.split(' '));
+  const ignoredWords = new Set(text('como que cual cuales donde para del de la las el los un una con sin y por ver ajuste ajustes tweak tweaks perfil perfiles windows gonix sirve hace cambiar hace nombre',
+    'how what which where can does for the and with without about from show list tweak tweaks profile profiles windows gonix change name').split(' '));
   let lastCatalog;
 
   function findCatalogEntry(query) {
     const words = new Set(query.split(' ').filter((word) => word.length > 2 && !ignoredWords.has(word)));
     const ranked = catalogEntries.map((entry) => {
-      if (entry.kind === 'profile' && !/\b(perfil|perfiles|que hace|incluye|detalle|compar\w*)\b/.test(query)) return { entry, score: 0 };
+      if (entry.kind === 'profile' && !matches(query, /\b(perfil|perfiles|que hace|incluye|detalle|compar\w*)\b/, /\b(profiles?|include\w*|details?|compar\w*|what does)\b/)) return { entry, score: 0 };
       const id = normalize(entry.id);
       const name = normalize(entry.nombre);
       const candidateNames = [id, name, ...(catalogAliases[entry.id] || [])];
@@ -283,7 +297,7 @@
     const close = ranked.filter(({ score }) => score === ranked[0].score).slice(0, 4);
     if (close.length > 1) {
       return {
-        text: 'Encontré varias opciones parecidas. Elegí la que querés consultar.',
+        text: text('Encontré varias opciones parecidas. Elegí la que querés consultar.', 'I found several similar options. Choose the one you want to review.'),
         diagnostic: true,
         choices: close.map(({ entry }) => 'catalog:' + entry.id)
       };
@@ -293,15 +307,15 @@
 
   function describeEntry(entry, full = false) {
     lastCatalog = entry;
-    const path = 'Elegir ajustes manualmente → ' + catalogGroups[entry.categoria];
+    const path = text('Elegir ajustes manualmente', 'Choose tweaks manually') + ' → ' + catalogGroups[entry.categoria];
     if (entry.kind === 'tweak') {
-      const facts = ['Menú: ' + path, 'Riesgo indicado en Gonix: ' + entry.riesgo + '.'];
-      if (entry.requiere === 'reinicio') facts.push('Requiere reiniciar Windows.');
-      if (entry.requiere === 'sesion') facts.push('Requiere cerrar sesión y volver a entrar.');
+      const facts = [text('Menú: ', 'Menu: ') + path, text('Riesgo indicado en Gonix: ', 'Risk level in Gonix: ') + riskLabel(entry.riesgo) + '.'];
+      if (entry.requiere === 'reinicio') facts.push(text('Requiere reiniciar Windows.', 'Requires a Windows restart.'));
+      if (entry.requiere === 'sesion') facts.push(text('Requiere cerrar sesión y volver a entrar.', 'Requires signing out and back in.'));
       return {
         text: entry.nombre + '. ' + entry.descripcion,
         items: facts,
-        links: [{ href: repo + '/blob/main/tweaks/' + entry.categoria + '.json', label: 'Ver catálogo de ' + catalogGroups[entry.categoria] }],
+        links: [{ href: source + '/tweaks/' + entry.categoria + '.json', label: text('Ver catálogo de ', 'View catalog: ') + catalogGroups[entry.categoria] }],
         next: 'catalog-undo'
       };
     }
@@ -309,10 +323,10 @@
     const listed = full ? entries : entries.slice(0, 5);
     const highRisk = entries.some(({ riesgo }) => riesgo === 'alto');
     return {
-      text: entry.nombre + ' incluye ' + entries.length + ' ajustes en el catálogo. ' + entry.descripcion
-        + (highRisk ? ' Incluye ajustes de riesgo alto y exige confirmación adicional.' : ''),
-      items: listed.map(({ nombre, riesgo }) => nombre + ' · riesgo ' + riesgo),
-      links: [{ href: repo + '/blob/main/profiles/' + entry.id + '.json', label: 'Ver perfil completo en GitHub' }],
+      text: text(entry.nombre + ' incluye ' + entries.length + ' ajustes en el catálogo. ', entry.nombre + ' includes ' + entries.length + ' tweaks. ') + entry.descripcion
+        + (highRisk ? text(' Incluye ajustes de riesgo alto y exige confirmación adicional.', ' It includes high-risk tweaks and requires extra confirmation.') : ''),
+      items: listed.map(({ nombre, riesgo }) => nombre + text(' · riesgo ' + riesgo, ' · ' + riskLabel(riesgo) + ' risk')),
+      links: [{ href: source + '/profiles/' + entry.id + '.json', label: text('Ver perfil completo en GitHub', 'View the full profile on GitHub') }],
       next: !full && entries.length > listed.length ? 'catalog-full:' + entry.id : 'catalog-undo'
     };
   }
@@ -320,10 +334,10 @@
   function catalogAnswer(key) {
     if (key === 'catalog-undo' && lastCatalog) {
       if (lastCatalog.kind === 'profile') {
-        return { text: 'Desde «Ver historial y deshacer cambios», identificá el lote del perfil por fecha y contenido. Confirmá la reversión de los cambios guardados en ese lote.', next: 'undo-one' };
+        return { text: text('Desde «Ver historial y deshacer cambios», identificá el lote del perfil por fecha y contenido. Confirmá la reversión de los cambios guardados en ese lote.', 'In View history and undo changes, identify the profile batch by date and contents. Confirm the undo to restore the changes recorded in that batch.'), next: 'undo-one' };
       }
       return {
-        text: 'Para revertir «' + lastCatalog.nombre + '», buscalo en «Elegir ajustes manualmente → ' + catalogGroups[lastCatalog.categoria] + '». Si aparece activo y Gonix guardó el estado anterior, volver a elegirlo revierte ese ajuste.',
+        text: text('Para revertir «' + lastCatalog.nombre + '», buscalo en «Elegir ajustes manualmente → ' + catalogGroups[lastCatalog.categoria] + '». Si aparece activo y Gonix guardó el estado anterior, volver a elegirlo revierte ese ajuste.', 'To undo “' + lastCatalog.nombre + '”, open Choose tweaks manually → ' + catalogGroups[lastCatalog.categoria] + '. Select it again if it is active and Gonix has a record of its previous state.'),
         next: 'undo-external'
       };
     }
@@ -336,19 +350,19 @@
   }
 
   function topicLabel(key) {
-    if (key === 'catalog-undo') return 'Cómo revertirlo';
-    if (key.startsWith('catalog-full:')) return 'Ver todos sus ajustes';
+    if (key === 'catalog-undo') return text('Cómo revertirlo', 'How to undo it');
+    if (key.startsWith('catalog-full:')) return text('Ver todos sus ajustes', 'See all included tweaks');
     if (key.startsWith('catalog:')) return catalogEntries.find((item) => item.id === key.slice(8))?.nombre;
     return byKey.get(key)?.label;
   }
 
   function profileNames(profile) {
     const displayName = normalize(profile.nombre);
-    return [displayName, displayName.replace(/^perfil /, ''), normalize(profile.id)];
+    return [displayName, displayName.replace(/^(perfil |profile )/, '').replace(/ profile$/, ''), normalize(profile.id)];
   }
 
   function compareProfiles(query) {
-    if (!/\b(compar\w*|diferencia\w*|versus|vs)\b/.test(query)) return undefined;
+    if (!matches(query, /\b(compar\w*|diferencia\w*|versus|vs)\b/, /\b(compar\w*|differ\w*|versus|vs)\b/)) return undefined;
     let remaining = query;
     const names = [...catalog.profiles].sort((a, b) => b.nombre.length - a.nombre.length);
     const selected = names.filter((profile) => {
@@ -364,14 +378,14 @@
     const onlyFirst = exclusive(first, second);
     const onlySecond = exclusive(second, first);
     const summary = (profile, entries) => {
-      if (!entries.length) return profile.nombre + ' no agrega ajustes exclusivos frente al otro perfil.';
+      if (!entries.length) return profile.nombre + text(' no agrega ajustes exclusivos frente al otro perfil.', ' has no tweaks unique to it in this comparison.');
       const examples = entries.slice(0, 3).map((id) => tweakById.get(id).nombre);
       const high = entries.some((id) => tweakById.get(id).riesgo === 'alto');
-      return profile.nombre + ' tiene ' + entries.length + ' ajustes exclusivos. Por ejemplo: ' +
-        examples.join(', ') + '.' + (high ? ' Entre los exclusivos hay ajustes de riesgo alto.' : '');
+      return profile.nombre + text(' tiene ' + entries.length + ' ajustes exclusivos. Por ejemplo: ', ' has ' + entries.length + ' unique tweaks. For example: ') +
+        examples.join(', ') + '.' + (high ? text(' Entre los exclusivos hay ajustes de riesgo alto.', ' Some of these tweaks are high risk.') : '');
     };
     return {
-      text: first.nombre + ' y ' + second.nombre + ' comparten ' + (first.tweaks.length - onlyFirst.length) + ' ajustes.',
+      text: first.nombre + text(' y ', ' and ') + second.nombre + text(' comparten ', ' share ') + (first.tweaks.length - onlyFirst.length) + text(' ajustes.', ' tweaks.'),
       items: [summary(first, onlyFirst), summary(second, onlySecond)],
       diagnostic: true,
       choices: ['catalog:' + first.id, 'catalog:' + second.id]
@@ -379,7 +393,7 @@
   }
 
   function findApp(query) {
-    if (!/\b(instal\w*|descarg\w*|programas?|apps?|winget|tiene|trae|disponible)\b/.test(query)) return undefined;
+    if (!matches(query, /\b(instal\w*|descarg\w*|programas?|apps?|winget|tiene|trae|disponible)\b/, /\b(install\w*|download\w*|programs?|apps?|winget|available|has)\b/)) return undefined;
     const queryWords = new Set(query.split(' '));
     const appAliases = { 'Microsoft.VisualStudioCode': ['vscode', 'vs code'], '7zip.7zip': ['7 zip', '7zip'] };
     const hits = (catalog.apps || []).map((app) => {
@@ -391,45 +405,48 @@
     }).filter(({ score }) => score > 0).sort((a, b) => b.score - a.score);
     if (!hits.length) return undefined;
     if (hits.length > 1 && hits[0].score === hits[1].score) {
-      return { text: 'Encontré más de un paquete relacionado en el catálogo. Buscá el nombre completo en el menú de aplicaciones.', items: hits.slice(0, 5).map(({ app }) => app.nombre + ' · ' + app.categoria), next: 'apps' };
+      return { text: text('Encontré más de un paquete relacionado en el catálogo. Buscá el nombre completo en el menú de aplicaciones.', 'I found more than one matching package. Look for the full name in the applications menu.'), items: hits.slice(0, 5).map(({ app }) => app.nombre + ' · ' + app.categoria), next: 'apps' };
     }
     const { app } = hits[0];
     return {
-      text: app.nombre + ' figura en el catálogo de aplicaciones de Gonix.',
-      steps: ['Abrí «Administrar aplicaciones → Programas y actualizaciones».', 'Elegí «' + app.categoria + '» y buscá «' + app.nombre + '».', 'Revisá el paquete y confirmá la instalación cuando corresponda.'],
+      text: app.nombre + text(' figura en el catálogo de Gonix v' + catalog.release.version + '. Comprobá si el ID sigue disponible en WinGet antes de instalar.',
+        ' is listed in the Gonix v' + catalog.release.version + ' catalog. Check whether this ID is still available in WinGet before installing.'),
+      code: 'winget show --id ' + app.id + ' --exact --source winget',
+      steps: text(['Si WinGet encuentra el paquete, comprobá el nombre y el editor antes de confirmar la instalación.'],
+        ['If WinGet finds the package, verify the name and publisher before confirming installation.']),
       items: [],
-      links: [{ href: repo + '/blob/main/tweaks/apps.json', label: 'Ver catálogo de aplicaciones' }],
+      links: [{ href: source + '/tweaks/apps.json', label: text('Ver catálogo de aplicaciones', 'View app catalog') }],
       next: 'winget-repair'
     };
   }
 
   function catalogOverview(query) {
-    if (/\b(que|cuales|lista\w*|ver|mostrar\w*)\b.*\bperfiles\b/.test(query) && catalog.profiles.length) {
-      return { text: 'Estos son los perfiles disponibles en Gonix. Elegí uno para ver qué incluye.', diagnostic: true, choices: catalog.profiles.map(({ id }) => 'catalog:' + id) };
+    if (matches(query, /\b(que|cuales|lista\w*|ver|mostrar\w*)\b.*\bperfiles\b/, /\b(what|which|list|show|view)\b.*\bprofiles\b/) && catalog.profiles.length) {
+      return { text: text('Estos son los perfiles disponibles en Gonix. Elegí uno para ver qué incluye.', 'These are the available Gonix profiles. Choose one to see what it includes.'), diagnostic: true, choices: catalog.profiles.map(({ id }) => 'catalog:' + id) };
     }
-    if (/\b(que|cuales|lista\w*|ver|mostrar\w*)\b.*\b(apps?|aplicaciones|programas|navegadores)\b/.test(query) && catalog.apps?.length) {
+    if (matches(query, /\b(que|cuales|lista\w*|ver|mostrar\w*)\b.*\b(apps?|aplicaciones|programas|navegadores)\b/, /\b(what|which|list|show|view)\b.*\b(apps?|applications|programs|browsers)\b/) && catalog.apps?.length) {
       const groups = [...new Set(catalog.apps.map(({ categoria }) => categoria))];
       const category = groups.find((name) => query.includes(normalize(name))) ||
-        (/\bnavegadores?\b/.test(query) ? groups.find((name) => /^Navegadores/i.test(name)) : undefined);
+        (matches(query, /\bnavegadores?\b/, /\bbrowsers?\b/) ? groups.find((name) => /^(Navegadores|Web browsers)/i.test(name)) : undefined);
       if (category) {
-        return { text: 'En «' + category + '» figuran estas aplicaciones. Podés preguntar por cualquiera para ver cómo instalarla.', items: catalog.apps.filter((app) => app.categoria === category).map(({ nombre }) => nombre), next: 'apps' };
+        return { text: text('En «' + category + '» figuran estas aplicaciones. Podés preguntar por cualquiera para consultar su ID en WinGet.', 'These apps are listed under “' + category + '”. Ask about any app to check its WinGet ID.'), items: catalog.apps.filter((app) => app.categoria === category).map(({ nombre }) => nombre), next: 'apps' };
       }
       return {
-        text: 'Gonix ofrece ' + catalog.apps.length + ' programas mediante WinGet. Estas son sus categorías.',
+        text: text('El catálogo de Gonix reúne ' + catalog.apps.length + ' aplicaciones.', 'Gonix lists ' + catalog.apps.length + ' apps in its catalog.'),
         items: groups,
-        links: [{ href: repo + '/blob/main/tweaks/apps.json', label: 'Ver los programas del catálogo' }],
+        links: [{ href: source + '/tweaks/apps.json', label: text('Ver los programas del catálogo', 'Browse the apps catalog') }],
         next: 'apps'
       };
     }
-    if (/\bincluye\b/.test(query) && catalog.profiles.some((profile) => profileNames(profile).some((name) => (' ' + query + ' ').includes(' ' + name + ' ')))) return undefined;
-    if (/\b(que|cuales|lista\w*|ver|mostrar\w*)\b.*\b(ajustes|tweaks)\b/.test(query)) {
+    if (matches(query, /\bincluye\b/, /\binclude\w*\b/) && catalog.profiles.some((profile) => profileNames(profile).some((name) => (' ' + query + ' ').includes(' ' + name + ' ')))) return undefined;
+    if (matches(query, /\b(que|cuales|lista\w*|ver|mostrar\w*)\b.*\b(ajustes|tweaks)\b/, /\b(what|which|list|show|view)\b.*\btweaks\b/)) {
       const group = Object.keys(catalogGroups).find((key) => query.includes(key) || query.includes(normalize(catalogGroups[key])));
       if (group && catalog.tweaks.length) {
         const entries = catalog.tweaks.filter(({ categoria }) => categoria === group);
         return {
-          text: catalogGroups[group] + ' incluye ' + entries.length + ' ajustes. Podés consultar cualquiera por nombre.',
+          text: catalogGroups[group] + text(' incluye ' + entries.length + ' ajustes. Podés consultar cualquiera por nombre.', ' includes ' + entries.length + ' tweaks. Ask about any of them by name.'),
           items: entries.map(({ nombre }) => nombre),
-          links: [{ href: repo + '/blob/main/tweaks/' + group + '.json', label: 'Ver el catálogo en GitHub' }],
+          links: [{ href: source + '/tweaks/' + group + '.json', label: text('Ver el catálogo en GitHub', 'View the catalog on GitHub') }],
           next: 'details'
         };
       }
@@ -437,15 +454,15 @@
     return undefined;
   }
 
-  function append(text, { from = 'Gonix', code, steps = [], items = [], links = [] } = {}) {
+  function append(content, { from = 'Gonix', code, steps = [], items = [], links = [] } = {}) {
     const entry = document.createElement('li');
     entry.className = 'chat-message';
-    entry.dataset.from = from === 'Vos' ? 'user' : 'gonix';
+    entry.dataset.from = from === 'Gonix' ? 'gonix' : 'user';
     const author = document.createElement('span');
     author.className = 'chat-author';
     author.textContent = from;
     const message = document.createElement('p');
-    message.textContent = text;
+    message.textContent = content;
     entry.append(author, message);
     if (steps.length || items.length) {
       const list = document.createElement(steps.length ? 'ol' : 'ul');
@@ -465,11 +482,11 @@
       const copy = document.createElement('button');
       copy.type = 'button';
       copy.className = 'chat-copy';
-      copy.textContent = 'Copiar comando';
+      copy.textContent = text('Copiar comando', 'Copy command');
       copy.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(code);
-          copy.textContent = 'Copiado';
+          copy.textContent = text('Copiado', 'Copied');
         } catch {
           const selection = window.getSelection();
           if (!selection) return;
@@ -477,7 +494,7 @@
           range.selectNodeContents(snippet);
           selection.removeAllRanges();
           selection.addRange(range);
-          copy.textContent = 'Comando seleccionado';
+          copy.textContent = text('Comando seleccionado', 'Command selected');
         }
       });
       entry.append(block, copy);
@@ -485,10 +502,11 @@
     if (links.length) {
       const row = document.createElement('div');
       row.className = 'chat-links';
-      for (const { href, label } of links) {
+      for (const { href, label, donation } of links) {
         const link = document.createElement('a');
         link.href = href;
         link.textContent = label;
+        if (donation) link.setAttribute('data-chat-support', '');
         row.append(link);
       }
       entry.append(row);
@@ -516,9 +534,9 @@
 
   function showResolutionChoices(next) {
     awaitingResolution = true;
-    const items = [{ key: 'resolved', label: 'Sí, quedó resuelto' }];
+    const items = [{ key: 'resolved', label: text('Sí, quedó resuelto', 'Yes, that solved it') }];
     if (next && topicLabel(next)) items.push({ key: next, label: topicLabel(next) });
-    items.push({ key: 'more', label: 'Otra consulta' });
+    items.push({ key: 'more', label: text('Otra consulta', 'Another question') });
     setTopics(items);
   }
 
@@ -534,12 +552,12 @@
     if (specific) return specific;
 
     if (lastCatalog) {
-      if (/^(y )?(como )?(lo )?(deshago|revierto|vuelvo atras|puedo deshacer)$/.test(query)) return catalogAnswer('catalog-undo');
-      if (/^(y )?(que )?(riesgo|reinicio|hay que reiniciar|que riesgo tiene)$/.test(query)) return describeEntry(lastCatalog);
-      if (lastCatalog.kind === 'profile' && /^(y )?(ver |mostrame )?(todos|los ajustes|todos los ajustes)$/.test(query)) return describeEntry(lastCatalog, true);
+      if (matches(query, /^(y )?(como )?(lo )?(deshago|revierto|vuelvo atras|puedo deshacer)$/, /^(and )?(how (do|can) i )?(undo|revert)( it| that)?$/)) return catalogAnswer('catalog-undo');
+      if (matches(query, /^(y )?(que )?(riesgo|reinicio|hay que reiniciar|que riesgo tiene)$/, /^(and )?(what (is )?the )?(risk|restart|is it risky|do i need to restart)$/)) return describeEntry(lastCatalog);
+      if (lastCatalog.kind === 'profile' && matches(query, /^(y )?(ver |mostrame )?(todos|los ajustes|todos los ajustes)$/, /^(and )?(show (me )?)?(all|the tweaks|all (the )?tweaks)$/)) return describeEntry(lastCatalog, true);
     }
 
-    if (!/\b(error\w*|deneg\w*|falla\w*)\b|no (me )?(abre|funciona)/.test(query)) {
+    if (!matches(query, /\b(error\w*|deneg\w*|falla\w*)\b|no (me )?(abre|funciona)/, /\b(error\w*|denied|fail\w*|missing)\b|not (open|start|working)/)) {
       const catalogResult = catalogOverview(query) || findApp(query) || findCatalogEntry(query);
       if (catalogResult) {
         if (catalogResult.diagnostic) lastCatalog = undefined;
@@ -548,74 +566,74 @@
     }
 
     if (lastTopic) {
-      if (['install', 'shell', 'zip', 'help'].includes(lastTopic) && /^(y )?(como )?(lo )?(descargo|abro sin el comando)$/.test(query)) return byKey.get('zip');
-      if (['apps', 'winget-repair'].includes(lastTopic) && /^(y )?no (me )?(aparece|funciona|abre|lo encuentro)$/.test(query)) return byKey.get('winget-repair');
-      if (['undo', 'undo-one'].includes(lastTopic) && /ya estaba activ|sin historial|no hay historial/.test(query)) return byKey.get('undo-external');
-      if (/^(y )?(en )?(el )?(10|11)$/.test(query)) return byKey.get('windows');
-      if (/^(y )?(como )?(lo )?(deshago|revierto|vuelvo atras)$/.test(query)) return byKey.get('undo');
-      if (/^(y )?(hay que )?(reiniciar|cerrar sesion)$/.test(query)) return byKey.get('restart');
-      if (['apps', 'winget-repair'].includes(lastTopic) && /^(y )?(como )?(lo )?(actualizo|recupero)$/.test(query)) {
+      if (['install', 'shell', 'zip', 'help'].includes(lastTopic) && matches(query, /^(y )?(como )?(lo )?(descargo|abro sin el comando)$/, /^(and )?(how (do|can) i )?(download it|open it without the command)$/)) return byKey.get('zip');
+      if (['apps', 'winget-repair'].includes(lastTopic) && matches(query, /^(y )?no (me )?(aparece|funciona|abre|lo encuentro)$/, /^(and )?(it )?(is missing|is not working|will not open|does not work)$/)) return byKey.get('winget-repair');
+      if (['undo', 'undo-one'].includes(lastTopic) && matches(query, /ya estaba activ|sin historial|no hay historial/, /already (enabled|active)|no history|without history/)) return byKey.get('undo-external');
+      if (matches(query, /^(y )?(en )?(el )?(10|11)$/, /^(and )?(on )?(windows )?(10|11)$/)) return byKey.get('windows');
+      if (matches(query, /^(y )?(como )?(lo )?(deshago|revierto|vuelvo atras)$/, /^(and )?(how (do|can) i )?(undo|revert)( it| that)?$/)) return byKey.get('undo');
+      if (matches(query, /^(y )?(hay que )?(reiniciar|cerrar sesion)$/, /^(and )?(do i need to )?(restart|reboot|sign out)$/)) return byKey.get('restart');
+      if (['apps', 'winget-repair'].includes(lastTopic) && matches(query, /^(y )?(como )?(lo )?(actualizo|recupero)$/, /^(and )?(how (do|can) i )?(update|repair|recover)( it)?$/)) {
         return byKey.get('winget-repair');
       }
-      if (lastTopic === 'help' && /\b(cmd|irm|iex|no se reconoce)\b|peg\w+ el comando/.test(query)) return byKey.get('shell');
+      if (lastTopic === 'help' && matches(query, /\b(cmd|irm|iex|no se reconoce)\b|peg\w+ el comando/, /\b(cmd|irm|iex|not recognized)\b|past\w+ the command/)) return byKey.get('shell');
     }
 
-    if (lastTopic !== 'help' && /\b(error\w*|deneg\w*|bloque\w*|falla\w*)\b|no (puedo|me deja|anda|funciona)/.test(query) &&
+    if (lastTopic !== 'help' && matches(query, /\b(error\w*|deneg\w*|bloque\w*|falla\w*)\b|no (puedo|me deja|anda|funciona)/, /\b(error\w*|denied|blocked|fail\w*)\b|does not work/) &&
         !/\b(winget|app installer|irm|iex|cmd)\b/.test(query)) return byKey.get('help');
-    if (/\bwinget\b/.test(query) && /\b(error\w*|falla\w*|falta|no)\b/.test(query)) return byKey.get('winget-repair');
-    if (/\b(apps?|aplicacion\w*|programas?)\b/.test(query) && /\b(winget|instal\w*|actualiz\w*)\b/.test(query)) {
+    if (/\bwinget\b/.test(query) && matches(query, /\b(error\w*|falla\w*|falta|no)\b/, /\b(error\w*|fail\w*|missing|not)\b/)) return byKey.get('winget-repair');
+    if (matches(query, /\b(apps?|aplicacion\w*|programas?)\b/, /\b(apps?|applications?|programs?)\b/) && matches(query, /\b(winget|instal\w*|actualiz\w*)\b/, /\b(winget|install\w*|updat\w*)\b/)) {
       return byKey.get('apps');
     }
-    return answers.find((answer) => (lastTopic !== 'help' || answer.key !== 'help') && answer.match.test(query));
+    return localizedAnswers.find((answer) => (lastTopic !== 'help' || answer.key !== 'help') && answer.match.test(query));
   }
 
 
   function resolve() {
     awaitingResolution = false;
     if (resolved) {
-      append('Si te queda otra consulta, podés escribirme acá.');
+      append(text('Si te queda otra consulta, podés escribirme acá.', 'You can enter another question here.'));
     } else {
       resolved = true;
-      append('¡Me alegra que hayas resuelto tu duda! Si te gustó la atención, podés apoyar a Gonix de forma voluntaria a través de estos enlaces.', {
-        links: support.map((link) => ({ href: link.href, label: link.textContent.trim().replace(/\s*↗$/, '') }))
+      append(text('¡Me alegra que hayas resuelto tu duda! Si te gustó la atención, podés apoyar a Gonix de forma voluntaria a través de estos enlaces.', 'Glad that helped! If you find Gonix useful, you can support the project through these voluntary donation links.'), {
+        links: support.map((link) => ({ href: link.href, label: link.textContent.trim().replace(/\s*↗$/, ''), donation: true }))
       });
     }
     setTopics([]);
   }
 
   function reply(raw, key) {
-    append(raw, { from: 'Vos' });
+    append(raw, { from: text('Vos', 'You') });
     const query = normalize(raw);
-    const confirmed = /^(?:(?:si|gracias) )?(?:me sirvio|me ayudo|ya lo resolvi|ya lo solucione|ya funciona|quedo resuelto|todo claro)(?: muchas gracias| gracias)?$/.test(query);
-    if (key === 'resolved' || (awaitingResolution && (confirmed || query === 'si'))) {
+    const confirmed = matches(query, /^(?:(?:si|gracias) )?(?:me sirvio|me ayudo|ya lo resolvi|ya lo solucione|ya funciona|quedo resuelto|todo claro)(?: muchas gracias| gracias)?$/, /^(?:yes )?(?:that helped|that worked|it works|solved|fixed|all clear)(?: thanks)?$/);
+    if (key === 'resolved' || (awaitingResolution && (confirmed || query === text('si', 'yes')))) {
       resolve();
       return;
     }
-    if (/^(muchas gracias|gracias|perfecto|listo)$/.test(query)) {
+    if (matches(query, /^(muchas gracias|gracias|perfecto|listo)$/, /^(thank you|thanks|perfect|great)$/)) {
       if (awaitingResolution) {
-        append('¡De nada! ¿Quedó resuelta tu duda o seguimos revisándola?');
+        append(text('¡De nada! ¿Quedó resuelta tu duda o seguimos revisándola?', 'You’re welcome! Did that solve it, or should we keep troubleshooting?'));
         showResolutionChoices();
       } else {
-        append('¡De nada! Estoy acá si querés consultar algo más.');
+        append(text('¡De nada! Estoy acá si querés consultar algo más.', 'You’re welcome! You can ask another question here.'));
         showSuggestions();
       }
       return;
     }
-    if (key === 'more' || /^(no|no me sirvio|tengo otra duda|todavia no)$/.test(query)) {
+    if (key === 'more' || matches(query, /^(no|no me sirvio|tengo otra duda|todavia no)$/, /^(no|not yet|another question|that did not help)$/)) {
       if (lastTopic && lastTopic !== 'intro') {
         const previous = byKey.get(lastTopic);
         const related = previous.choices || [previous.next || 'help'];
-        append('Contame en qué paso te quedaste o elegí una opción relacionada.');
+        append(text('Contame en qué paso te quedaste o elegí una opción relacionada.', 'Tell me where you got stuck or choose a related topic.'));
         showSuggestions(related);
       } else {
-        append('Contame qué parte te quedó pendiente o elegí un tema.');
+        append(text('Contame qué parte te quedó pendiente o elegí un tema.', 'Tell me what you still need help with or choose a topic.'));
         showSuggestions();
       }
       return;
     }
 
-    if (!key && /^(instalar|instalacion|como instalo|como se instala)$/.test(query)) {
-      append('¿Querés abrir Gonix o instalar un programa desde Gonix?');
+    if (!key && matches(query, /^(instalar|instalacion|como instalo|como se instala)$/, /^(install|installation|how do i install)$/)) {
+      append(text('¿Querés abrir Gonix o instalar un programa desde Gonix?', 'Do you want to run Gonix or install an app through Gonix?'));
       showSuggestions(['install', 'apps']);
       return;
     }
@@ -623,12 +641,12 @@
     const answer = key ? catalogAnswer(key) : findAnswer(query);
     if (!answer) {
       if (lastTopic === 'help') {
-        append('No reconozco ese mensaje. Podés reportarlo en GitHub con el texto exacto, tu versión de Windows y el paso donde ocurrió.', {
-          links: [{ href: repo + '/issues', label: 'Reportar el problema' }]
+        append(text('No reconozco ese mensaje. Podés reportarlo en GitHub con el texto exacto, tu versión de Windows y el paso donde ocurrió.', 'I don’t recognize that error. Report it on GitHub with the exact message, your Windows version, and the step where it happened.'), {
+          links: [{ href: repo + '/issues', label: text('Reportar el problema', 'Report the issue') }]
         });
         showSuggestions(['shell', 'permissions']);
       } else {
-        append('No encontré una respuesta para eso en la guía de Gonix. Si apareció un error, contame qué estabas haciendo y copiá el mensaje.');
+        append(text('No encontré una respuesta para eso en la guía de Gonix. Si apareció un error, contame qué estabas haciendo y copiá el mensaje.', 'I couldn’t find an answer in the Gonix guide. If you saw an error, tell me what you were doing and paste the message.'));
         showSuggestions();
       }
       return;
@@ -681,7 +699,7 @@
     lastTopic = undefined;
     resolved = false;
     log.replaceChildren();
-    append('¡Hola! Consultame por un ajuste, perfil o programa de Gonix. También podés pegar el error que te aparece.');
+    append(text('¡Hola! Consultame por un ajuste, perfil o programa de Gonix. También podés pegar el error que te aparece.', 'Hi! Ask about a Gonix tweak, profile, or app. You can also paste an error message.'));
     showSuggestions();
   }
 

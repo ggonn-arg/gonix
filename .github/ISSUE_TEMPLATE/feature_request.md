@@ -1,12 +1,12 @@
 ---
-name: Proponer una mejora
-about: Describí una necesidad y la mejora que proponés
+name: Feature request / Proponer una mejora
+about: Describe a need and a proposed improvement / Describí una necesidad y una mejora
 ---
 
-## Necesidad
+## Need / Necesidad
 
-¿Qué querés poder hacer con Gonix?
+What would you like to do with Gonix? / ¿Qué querés poder hacer con Gonix?
 
-## Propuesta
+## Proposal / Propuesta
 
-Describí la experiencia esperada y, si modifica Windows, cómo debería verificarse y revertirse.
+Describe the expected behavior and how to verify it. If it changes Windows, explain how to undo the change. / Describí el comportamiento esperado y cómo verificarlo. Si modifica Windows, explicá cómo deshacer el cambio.

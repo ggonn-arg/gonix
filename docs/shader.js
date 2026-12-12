@@ -5,13 +5,17 @@
   const canvas = stage.querySelector('canvas');
   const toggle = stage.querySelector('button');
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const english = document.documentElement.lang === 'en';
   let paused = false;
   let onMotionChange = () => {};
+  let onVisibilityChange = () => {};
 
   function updateControl() {
-    toggle.hidden = false;
-    toggle.textContent = paused ? 'Reanudar efecto' : 'Pausar efecto';
-    stage.classList.toggle('is-paused', paused);
+    toggle.hidden = motion.matches;
+    toggle.textContent = paused ? (english ? 'Resume effect' : 'Reanudar efecto') : (english ? 'Pause effect' : 'Pausar efecto');
+    toggle.setAttribute('aria-pressed', String(paused));
+    stage.classList.toggle('is-paused', paused || motion.matches);
   }
 
   toggle.addEventListener('click', () => {
@@ -21,6 +25,14 @@
   });
 
   updateControl();
+  motion.addEventListener('change', () => {
+    updateControl();
+    onMotionChange();
+  });
+  document.addEventListener('visibilitychange', () => {
+    stage.classList.toggle('is-hidden', document.hidden);
+    onVisibilityChange();
+  });
 
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
   if (!gl) return;
@@ -204,7 +216,7 @@
   function draw(now) {
     frame = undefined;
     if (lost || !active || document.hidden) return;
-    const density = Math.min(window.devicePixelRatio || 1, 1.4);
+    const density = Math.min(window.devicePixelRatio || 1, finePointer.matches ? 1.4 : 1);
     const width = Math.round(canvas.clientWidth * density);
     const height = Math.round(canvas.clientHeight * density);
     if (!width || !height) return;
@@ -212,7 +224,7 @@
       canvas.width = width;
       canvas.height = height;
     }
-    const animate = !paused;
+    const animate = !paused && !motion.matches;
     if (animate) {
       if (lastTick !== undefined) elapsed += Math.min(50, now - lastTick) / 1000;
       cursor.force += (target - cursor.force) * .12;
@@ -240,8 +252,13 @@
     if (frame === undefined && active && !document.hidden && !lost) frame = requestAnimationFrame(draw);
   }
 
+  function suspend() {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = lastTick = undefined;
+  }
+
   stage.addEventListener('pointermove', (event) => {
-    if (paused || !finePointer.matches || event.pointerType === 'touch') return;
+    if (paused || motion.matches || !active || document.hidden || !finePointer.matches || event.pointerType === 'touch') return;
     const bounds = stage.getBoundingClientRect();
     cursor.x = (event.clientX - bounds.left) / bounds.width;
     cursor.y = 1 - (event.clientY - bounds.top) / bounds.height;
@@ -257,16 +274,19 @@
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(([entry]) => {
       active = entry.isIntersecting;
-      if (active) schedule();
+      if (active) schedule(); else suspend();
     });
     observer.observe(stage);
   }
   if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(stage);
   window.addEventListener('resize', schedule);
-  document.addEventListener('visibilitychange', schedule);
+  onVisibilityChange = () => {
+    if (document.hidden) suspend(); else schedule();
+  };
 
   canvas.addEventListener('webglcontextlost', () => {
     lost = true;
+    suspend();
     stage.classList.remove('is-rendering');
   });
   schedule();

@@ -1,6 +1,233 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://ggonn-arg.github.io/gonix/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/"/>
   </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guide/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guide/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guide/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guia/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guide/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guide/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/privacidad/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/privacy/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/privacidad/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/privacidad/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/privacy/"/>
+  </url>
+  <!-- Guides: generated -->
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/verify-download-sha256/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/verify-download-sha256/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/verificar-descarga-sha256/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/verify-download-sha256/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/verificar-descarga-sha256/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/verify-download-sha256/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/verificar-descarga-sha256/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/verify-download-sha256/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/what-is-a-windows-debloater/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/what-is-a-windows-debloater/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/que-es-un-windows-debloater/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/what-is-a-windows-debloater/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/que-es-un-windows-debloater/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/what-is-a-windows-debloater/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/que-es-un-windows-debloater/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/what-is-a-windows-debloater/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/how-to-safely-debloat-windows-11/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/how-to-safely-debloat-windows-11/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/como-eliminar-bloatware-windows-11-seguridad/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/how-to-safely-debloat-windows-11/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/como-eliminar-bloatware-windows-11-seguridad/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/how-to-safely-debloat-windows-11/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/como-eliminar-bloatware-windows-11-seguridad/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/how-to-safely-debloat-windows-11/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/how-to-reverse-gonix-settings/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/how-to-reverse-gonix-settings/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/como-revertir-ajustes-de-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/how-to-reverse-gonix-settings/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/como-revertir-ajustes-de-gonix/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/how-to-reverse-gonix-settings/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/como-revertir-ajustes-de-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/how-to-reverse-gonix-settings/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/windows-11-optimization-guide/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-11-optimization-guide/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/guia-de-optimizacion-windows-11/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-11-optimization-guide/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/guia-de-optimizacion-windows-11/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-11-optimization-guide/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/guia-de-optimizacion-windows-11/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-11-optimization-guide/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/how-to-use-gonix/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/how-to-use-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/como-usar-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/how-to-use-gonix/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/como-usar-gonix/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/how-to-use-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/como-usar-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/how-to-use-gonix/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/windows-privacy-and-telemetry/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-privacy-and-telemetry/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/privacidad-y-telemetria-en-windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-privacy-and-telemetry/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/privacidad-y-telemetria-en-windows/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-privacy-and-telemetry/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/privacidad-y-telemetria-en-windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-privacy-and-telemetry/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/windows-gaming-optimization-myths-and-reality/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-gaming-optimization-myths-and-reality/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/optimizacion-gaming-windows-mitos-y-realidad/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-gaming-optimization-myths-and-reality/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/optimizacion-gaming-windows-mitos-y-realidad/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-gaming-optimization-myths-and-reality/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/optimizacion-gaming-windows-mitos-y-realidad/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-gaming-optimization-myths-and-reality/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/managing-applications-with-winget/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/managing-applications-with-winget/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/administrar-aplicaciones-con-winget/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/managing-applications-with-winget/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/administrar-aplicaciones-con-winget/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/managing-applications-with-winget/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/administrar-aplicaciones-con-winget/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/managing-applications-with-winget/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/understanding-gonix-optimization-profiles/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/understanding-gonix-optimization-profiles/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/entender-perfiles-de-optimizacion-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/understanding-gonix-optimization-profiles/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/entender-perfiles-de-optimizacion-gonix/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/understanding-gonix-optimization-profiles/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/entender-perfiles-de-optimizacion-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/understanding-gonix-optimization-profiles/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/windows-automation-with-powershell/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-automation-with-powershell/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/automatizacion-windows-con-powershell/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-automation-with-powershell/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/automatizacion-windows-con-powershell/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-automation-with-powershell/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/automatizacion-windows-con-powershell/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-automation-with-powershell/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/open-source-software-security/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/open-source-software-security/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/seguridad-software-codigo-abierto/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/open-source-software-security/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/seguridad-software-codigo-abierto/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/open-source-software-security/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/seguridad-software-codigo-abierto/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/open-source-software-security/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/windows-maintenance-and-recovery/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-maintenance-and-recovery/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/mantenimiento-y-recuperacion-de-windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-maintenance-and-recovery/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/mantenimiento-y-recuperacion-de-windows/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/windows-maintenance-and-recovery/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/mantenimiento-y-recuperacion-de-windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/windows-maintenance-and-recovery/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/gonix-software-architecture/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/gonix-software-architecture/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/arquitectura-del-software-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/gonix-software-architecture/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/arquitectura-del-software-gonix/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/gonix-software-architecture/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/arquitectura-del-software-gonix/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/gonix-software-architecture/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/guides/risks-of-aggressive-windows-optimization/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/risks-of-aggressive-windows-optimization/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/riesgos-de-la-optimizacion-agresiva-de-windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/risks-of-aggressive-windows-optimization/"/>
+  </url>
+  <url>
+    <loc>https://ggonn-arg.github.io/gonix/es/guias/riesgos-de-la-optimizacion-agresiva-de-windows/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/guides/risks-of-aggressive-windows-optimization/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/guias/riesgos-de-la-optimizacion-agresiva-de-windows/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/guides/risks-of-aggressive-windows-optimization/"/>
+  </url>
+  <!-- Guides: end -->
 </urlset>

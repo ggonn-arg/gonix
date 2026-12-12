@@ -1,218 +1,354 @@
 <!doctype html>
-<html lang="es-AR">
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-bu5my10CPZt7n16sslY9yzhTKd5Df6mHdVw6ckyGjR0=' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://www.googletagmanager.com; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-u4NHsuh5hlLRs35rX3q3psTMzlTDG+6/4gkNGQP27rY=' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://api.github.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; frame-src https://www.googletagmanager.com; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="kxstQMWJAPJjQrCWa3L3jExdycDLS_PRyDK2rKG0teQ">
   <meta name="google-adsense-account" content="ca-pub-8497484963386778">
-  <meta name="description" content="Configurá y mantené Windows 11 con Gonix. Ajustes, perfiles, WinGet e historial de cambios desde PowerShell.">
+  <meta name="description" content="Gonix is an open-source Windows 11 optimizer. Review privacy and gaming tweaks, debloat preinstalled apps, manage WinGet packages, and undo supported changes from PowerShell.">
   <meta name="theme-color" content="#000000">
   <meta property="og:type" content="website">
-  <meta property="og:locale" content="es_AR">
-  <meta property="og:title" content="Gonix | Configurá Windows a tu medida">
-  <meta property="og:description" content="Perfiles, aplicaciones y mantenimiento de Windows desde PowerShell.">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_AR">
+  <meta property="og:site_name" content="Gonix">
+  <meta property="og:title" content="Gonix | Free Windows 11 Debloater and Optimizer">
+  <meta property="og:description" content="Gonix is an open-source Windows 11 optimizer. Review privacy and gaming tweaks, debloat preinstalled apps, manage WinGet packages, and undo supported changes from PowerShell.">
   <meta property="og:image" content="https://ggonn-arg.github.io/gonix/hero-gonix.jpg">
-  <meta property="og:image:alt" content="Tecla azul con símbolo de terminal">
+  <meta property="og:image:alt" content="Blue key with a terminal symbol">
+  <meta name="twitter:image:alt" content="Blue key with a terminal symbol">
+  <meta property="og:image:width" content="1122">
+  <meta property="og:image:height" content="1402">
   <meta name="twitter:card" content="summary_large_image">
   <meta property="og:url" content="https://ggonn-arg.github.io/gonix/">
   <link rel="canonical" href="https://ggonn-arg.github.io/gonix/">
+  <link rel="alternate" hreflang="es" href="https://ggonn-arg.github.io/gonix/es/">
+  <link rel="alternate" hreflang="en" href="https://ggonn-arg.github.io/gonix/">
+  <link rel="alternate" hreflang="x-default" href="https://ggonn-arg.github.io/gonix/">
   <link rel="icon" href="./favicon.svg?v=ayuda" type="image/svg+xml">
-  <link rel="stylesheet" href="./site.css?v=estadisticas">
+  <link rel="stylesheet" href="./site.css?v=espaciado">
   <script defer src="./chat-catalog.js"></script>
-  <script defer src="./site.js?v=catalogo"></script>
-  <script defer src="./shader.js?v=logo"></script>
-  <script defer src="./chat.js?v=catalogo2"></script>
-  <title>Gonix | Configurá Windows 11 a tu medida</title>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Gonix","applicationCategory":"UtilitiesApplication","operatingSystem":"Windows 11, Windows 10","url":"https://ggonn-arg.github.io/gonix/","description":"Ajustes, perfiles, WinGet e historial de cambios desde PowerShell.","softwareHelp":"https://github.com/ggonn-arg/gonix/blob/main/README.md"}</script>
-  <script defer src="./analytics.js"></script>
-  <script defer src="./stats.js"></script>
+  <script defer src="./site.js?v=plan3"></script>
+  <script defer src="./shader.js?v=idiomas"></script>
+  <script defer src="./en/help-content.js"></script>
+  <script defer src="./chat.js?v=idiomas"></script>
+  <title>Gonix | Free Windows 11 Debloater and Optimizer</title>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Gonix","applicationCategory":"UtilitiesApplication","applicationSubCategory":"Windows system utilities","operatingSystem":"Windows 11; limited support for Windows 10","inLanguage":"en","description":"Gonix is an open-source Windows 11 optimizer. Review privacy and gaming tweaks, debloat preinstalled apps, manage WinGet packages, and undo supported changes from PowerShell.","url":"https://ggonn-arg.github.io/gonix/","image":"https://ggonn-arg.github.io/gonix/hero-gonix.jpg","license":"https://github.com/ggonn-arg/gonix/blob/main/LICENSE","downloadUrl":"https://github.com/ggonn-arg/gonix/releases/latest","softwareHelp":{"@type":"CreativeWork","name":"Gonix guide for Windows 11","url":"https://ggonn-arg.github.io/gonix/guide/"},"isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"author":{"@type":"Person","name":"ggonn-arg","url":"https://github.com/ggonn-arg"},"softwareVersion":"1.1.0"}</script>
+  <script defer src="./analytics.js?v=canales"></script>
+  <script defer src="./release-counts.js"></script>
+  <script defer src="./gallery.js"></script>
+  <script defer src="./stats.js?v=version"></script>
+  <meta name="twitter:title" content="Gonix | Free Windows 11 Debloater and Optimizer">
+  <meta name="twitter:description" content="Gonix is an open-source Windows 11 optimizer. Review privacy and gaming tweaks, debloat preinstalled apps, manage WinGet packages, and undo supported changes from PowerShell.">
+  <meta name="twitter:image" content="https://ggonn-arg.github.io/gonix/hero-gonix.jpg">
+  <script defer src="./language-routes.js"></script>
 </head>
 <body>
-  <div class="page-scene" aria-hidden="true">
-
-  </div>
-  <a class="skip" href="#contenido">Ir al contenido</a>
+  <div class="page-scene" aria-hidden="true"></div>
+  <a class="skip" href="#contenido">Skip to content</a>
   <header class="header"><div class="reading-line" aria-hidden="true"></div>
     <div class="frame nav">
       <a class="wordmark" href="./"><img class="mark" src="./favicon.svg?v=ayuda" width="33" height="33" alt="">gonix</a>
-      <nav aria-label="Menú principal">
-        <a href="#funciones">Funciones</a>
-        <a href="#catalogo">Catálogo</a>
-        <a href="#preguntas">Preguntas</a>
-        <a href="#apoyar">Apoyar</a>
+      <nav aria-label="Main navigation">
+        <a href="#funciones">Features</a>
+        <a href="#catalogo">Catalog</a>
+        <a href="./guide/" data-track-doc>Guide</a>
+        <a href="./guides/" data-track-doc>Technical guides</a>
+        <a href="#preguntas">FAQ</a>
+        <a href="#apoyar">Support</a>
       </nav>
-      <a class="pill nav-cta" href="#instalar">Cómo abrirlo <span aria-hidden="true">↘</span></a>
+      <div class="language" role="group" aria-label="Language"><a href="./es/" hreflang="es" lang="es" aria-label="Español">ES</a><span aria-current="page">EN</span></div>
+      <a class="pill nav-cta" href="#instalar">How to run it <span aria-hidden="true">↘</span></a>
     </div>
   </header>
-
   <main id="contenido" tabindex="-1">
     <section class="frame hero" id="instalar" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="platform">Gonix para Windows 11</p>
-        <h1 id="hero-title">Windows bajo<br>tu control.</h1>
-        <p class="lead">Ajustá el sistema, administrá aplicaciones y revisá tus cambios desde PowerShell.</p>
+        <p class="platform">Windows&nbsp;11 · Limited Windows&nbsp;10 support · MIT license</p>
+        <h1 id="hero-title">Windows on<br>your terms.</h1>
+        <p class="lead">Gonix is a free, open-source Windows debloater and optimizer. Customize your system, review the risks, and undo supported changes from PowerShell.</p>
         <div class="setup">
-          <div class="hero-links">
-            <a href="https://github.com/ggonn-arg/gonix/releases/latest">Descargar última versión <span aria-hidden="true">↗</span></a>
-            <a href="https://github.com/ggonn-arg/gonix#opción-1--descargar-y-verificar-la-versión-publicada">Verificar descarga <span aria-hidden="true">↗</span></a>
-            <a href="https://github.com/ggonn-arg/gonix">Código fuente <span aria-hidden="true">↗</span></a>
+          <div class="hero-actions">
+            <a class="pill download-cta" href="https://github.com/ggonn-arg/gonix/releases/latest">Download Gonix <span aria-hidden="true">↗</span></a>
+            <a class="pill" href="#winget" data-open-winget>Install with WinGet</a>
+            <span class="hero-release" data-current-release>Stable release</span>
           </div>
           <div class="launcher">
             <div class="launcher-bar">
-              <button type="button" id="copy" aria-label="Copiar comando de PowerShell" hidden>Copiar comando <span aria-hidden="true">↗</span></button>
-              <a href="#funciones">Ver funciones <span aria-hidden="true">↓</span></a>
+              <h2>PowerShell</h2>
+              <button type="button" id="copy" aria-label="Copy the PowerShell command" hidden>Copy command <span aria-hidden="true">↗</span></button>
             </div>
-            <p class="copy-status">Abrí Windows PowerShell como administrador y pegá el comando.</p>
+            <p class="launcher-note">Open Windows PowerShell as administrator. This command runs the site’s <a href="./win.txt">launcher script</a>, which you can review first.</p>
             <pre><code id="command">irm https://ggonn-arg.github.io/gonix/win.txt | iex</code></pre>
             <p id="copy-status" role="status" class="copy-status"></p>
+          </div>
+          <details id="winget" class="install-options">
+            <summary>WinGet commands</summary>
+            <p>Run <code>winget show --id Gonix.Gonix --exact</code> to see which version WinGet offers. It may differ from the latest GitHub release.</p>
+            <pre><code id="winget-install">winget install --id Gonix.Gonix --exact</code></pre>
+            <button type="button" data-copy-source="winget-install" hidden>Copy install command</button>
+            <pre><code id="winget-upgrade">winget upgrade --id Gonix.Gonix --exact</code></pre>
+            <button type="button" data-copy-source="winget-upgrade" hidden>Copy upgrade command</button>
+            <p class="copy-status" id="winget-copy-status" role="status"></p>
+          </details>
+          <div class="hero-links">
+            <a href="./guides/verify-download-sha256/" data-track-doc>Verify the download <span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/ggonn-arg/gonix">Source code <span aria-hidden="true">↗</span></a>
+            <a href="https://github.com/ggonn-arg/gonix/releases">Release history <span aria-hidden="true">↗</span></a>
+            <a href="https://sourceforge.net/projects/gonix/files/" data-sourceforge>SourceForge mirror <span aria-hidden="true">↗</span></a>
           </div>
         </div>
       </div>
       <figure class="shader-art">
-        <img class="shader-fallback" src="./hero-gonix.jpg" width="1122" height="1402" alt="" fetchpriority="high">
+        <picture>
+          <source media="(max-width: 40rem)" type="image/webp" srcset="./hero-gonix-640.webp">
+          <source type="image/webp" srcset="./hero-gonix.webp">
+          <img class="shader-fallback" src="./hero-gonix.jpg" width="1122" height="1402" alt="" fetchpriority="high">
+        </picture>
         <canvas class="shader-field" aria-hidden="true"></canvas>
-        <button class="shader-toggle" type="button" hidden>Pausar efecto</button>
-        <figcaption class="visually-hidden">Una tecla de terminal con el nombre GONIX se disuelve en una matriz de puntos.</figcaption>
+        <button class="shader-toggle" type="button" hidden>Pause effect</button>
+        <figcaption class="visually-hidden">A terminal key labeled GONIX dissolves into a field of dots.</figcaption>
       </figure>
-
     </section>
-
     <section class="frame stats" aria-labelledby="stats-title">
-      <div class="section-heading">
-        <h2 id="stats-title">Gonix en números</h2>
-      </div>
+      <div class="section-heading"><h2 id="stats-title">Gonix by the numbers</h2></div>
       <dl class="stats-grid" id="github-stats">
-        <div class="stats-card">
-          <dt><span aria-hidden="true">↓</span> Descargas</dt>
-          <dd id="stats-downloads">No disponible</dd>
-        </div>
-        <div class="stats-card">
-          <dt><span aria-hidden="true">☆</span> Estrellas</dt>
-          <dd id="stats-stars">No disponible</dd>
-        </div>
-        <div class="stats-card">
-          <dt><span aria-hidden="true">⑂</span> Forks</dt>
-          <dd id="stats-forks">No disponible</dd>
-        </div>
-        <div class="stats-card">
-          <dt><span aria-hidden="true">↗</span> Última versión estable</dt>
-          <dd id="stats-version">No disponible</dd>
-        </div>
+        <div class="stats-card"><dt><span aria-hidden="true">↓</span> Downloads</dt><dd id="stats-downloads">Unavailable</dd><dd class="stats-breakdown" id="stats-breakdown"></dd></div>
+        <div class="stats-card"><dt><span aria-hidden="true">☆</span> Stars</dt><dd id="stats-stars">Unavailable</dd></div>
+        <div class="stats-card"><dt><span aria-hidden="true">⑂</span> Forks</dt><dd id="stats-forks">Unavailable</dd></div>
+        <div class="stats-card"><dt><span aria-hidden="true">↗</span> Latest stable release</dt><dd id="stats-version">Unavailable</dd></div>
       </dl>
       <div class="stats-meta">
-        <p>Datos oficiales de <a href="https://github.com/ggonn-arg/gonix">GitHub <span aria-hidden="true">↗</span></a> · Actualización automática</p>
+        <p>Official data from <a href="https://github.com/ggonn-arg/gonix">GitHub <span aria-hidden="true">↗</span></a> · Updates automatically</p>
+        <time id="stats-updated" hidden></time>
         <p id="stats-status" role="status"></p>
       </div>
     </section>
-
     <section class="workflows" id="funciones" aria-labelledby="features-title">
       <div class="frame">
-        <div class="section-heading reveal">
-          <h2 id="features-title">Herramientas de Gonix</h2>
-        </div>
+        <div class="section-heading reveal"><h2 id="features-title">Gonix tools</h2></div>
         <div class="story">
-          <div class="story-nav" role="tablist" aria-label="Funciones de Gonix" hidden>
-            <button type="button" role="tab" id="tab-perfiles" aria-controls="perfiles" aria-selected="true">Perfiles</button>
-            <button type="button" role="tab" id="tab-historial" aria-controls="historial" aria-selected="false" tabindex="-1">Historial</button>
-            <button type="button" role="tab" id="tab-mantenimiento" aria-controls="mantenimiento" aria-selected="false" tabindex="-1">Mantenimiento</button>
+          <div class="story-nav" role="tablist" aria-label="Gonix features" hidden>
+            <button type="button" role="tab" id="tab-perfiles" aria-controls="perfiles" aria-selected="true">Profiles</button>
+            <button type="button" role="tab" id="tab-historial" aria-controls="historial" aria-selected="false" tabindex="-1">History</button>
+            <button type="button" role="tab" id="tab-mantenimiento" aria-controls="mantenimiento" aria-selected="false" tabindex="-1">Maintenance</button>
           </div>
-          <aside class="story-rail" aria-label="Vista previa de Gonix">
+          <aside class="story-rail" aria-label="Gonix preview">
             <div class="story-preview" aria-hidden="true">
               <div class="terminal-bar"><span class="terminal-light"></span><span>Gonix</span><span>›_</span></div>
               <div class="story-screen" data-screen="perfiles">
-                <p class="preview-prompt">› Elegí un perfil</p>
-                <strong>Gaming</strong>
-                <ul><li>Modo Juego activado</li><li>Grabación en segundo plano desactivada</li><li>Menos procesos de Edge</li></ul>
+                <p class="preview-prompt">› Choose a profile</p><strong>Gaming</strong>
+                <ul><li>Game Mode enabled</li><li>Background recording disabled</li><li>Fewer Edge background processes</li></ul>
               </div>
               <div class="story-screen" data-screen="historial" hidden>
-                <p class="preview-prompt">› Historial y deshacer</p>
-                <strong>Revisá el lote</strong>
-                <ul><li>Ajustes aplicados</li><li>Cambios guardados</li><li>Confirmación de reversión</li></ul>
+                <p class="preview-prompt">› History and undo</p><strong>Review a batch</strong>
+                <ul><li>Applied tweaks</li><li>Saved changes</li><li>Undo confirmation</li></ul>
               </div>
               <div class="story-screen" data-screen="mantenimiento" hidden>
-                <p class="preview-prompt">› Limpiar y reparar Windows</p>
-                <strong>Mantenimiento</strong>
-                <ul><li>Limpieza de temporales</li><li>Reparación de red</li><li>Funciones opcionales</li></ul>
+                <p class="preview-prompt">› Clean up and repair Windows</p><strong>Maintenance</strong>
+                <ul><li>Remove temporary files</li><li>Repair the network</li><li>Optional Windows features</li></ul>
               </div>
             </div>
           </aside>
           <div class="chapters">
-            <article class="chapter reveal" id="perfiles">
-              <h3>Configurá el equipo para lo que hacés.</h3>
-              <p>Usá una selección de ajustes de Gonix o elegí a mano qué cambiar en privacidad, sistema y rendimiento.</p>
-              <div class="profile-switch" role="group" aria-label="Explorá ejemplos de perfiles" hidden>
+            <div class="chapter reveal" id="perfiles">
+              <h3>Set up your PC for what you do.</h3>
+              <p>Choose a preset or pick individual privacy, system, and performance tweaks.</p>
+              <div class="profile-switch" role="group" aria-label="Explore example profiles" hidden>
                 <button type="button" aria-pressed="true" aria-controls="profile-detail" data-profile="gaming">Gaming</button>
-                <button type="button" aria-pressed="false" aria-controls="profile-detail" data-profile="oficina">Oficina</button>
-                <button type="button" aria-pressed="false" aria-controls="profile-detail" data-profile="notebook">Notebook</button>
+                <button type="button" aria-pressed="false" aria-controls="profile-detail" data-profile="oficina">Office</button>
+                <button type="button" aria-pressed="false" aria-controls="profile-detail" data-profile="notebook">Laptop</button>
               </div>
-              <p class="profile-detail" id="profile-detail" aria-live="polite">Gaming activa el Modo Juego y desactiva la grabación en segundo plano.</p>
-            </article>
-            <article class="chapter reveal" id="historial">
-              <h3>Revisá y revertí ajustes.</h3>
-              <p>Los ajustes compatibles se guardan por lote. Desde el historial podés revisar lo que aplicaste y recuperar el estado anterior.</p>
-            </article>
-            <article class="chapter reveal" id="mantenimiento">
-              <h3>Mantené Windows y tus apps.</h3>
-              <p>Limpiá temporales, repará la red y administrá Windows Update. Con WinGet también podés buscar, instalar y actualizar aplicaciones.</p>
-            </article>
+              <p class="profile-detail" id="profile-detail" aria-live="polite">Gaming enables Game Mode and turns off background recording.</p>
+            </div>
+            <div class="chapter reveal" id="historial">
+              <h3>Review and undo tweaks.</h3>
+              <p>Gonix saves supported changes in batches. Open the history to review what you applied and restore previous settings.</p>
+            </div>
+            <div class="chapter reveal" id="mantenimiento">
+              <h3>Maintain Windows and your apps.</h3>
+              <p>Clean up temporary files, repair network settings, and manage Windows Update. Remove selected preinstalled apps or use WinGet to find, install, and update apps.</p>
+            </div>
           </div>
         </div>
       </div>
     </section>
-
+    <section id="capturas" class="frame screenshots" aria-labelledby="screenshots-title">
+      <h2 id="screenshots-title">Inside Gonix</h2>
+      <p>Some Gonix v1.1.0 screens combine Spanish and English. Open any image to zoom in.</p>
+      <div class="screenshots-grid">
+        <figure>
+          <a class="screenshot-link" href="./capturas/menu.webp">
+            <img src="./capturas/menu.webp" width="588" height="578" alt="Gonix v1.1.0 main menu with optimization, application management, and maintenance options" loading="lazy" decoding="async">
+          </a>
+          <figcaption>Main menu</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot-link" href="./capturas/perfiles.webp">
+            <img src="./capturas/mini/perfiles.webp" width="1310" height="619" alt="Six selectable profiles with descriptions and tweak counts" loading="lazy" decoding="async">
+          </a>
+          <figcaption>Profiles</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot-link" href="./capturas/ajustes.webp">
+            <img src="./capturas/ajustes.webp" width="500" height="383" alt="Privacy, system, and network categories with an option to search for tweaks" loading="lazy" decoding="async">
+          </a>
+          <figcaption>Individual tweaks</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot-link" href="./capturas/mantenimiento.webp">
+            <img src="./capturas/mantenimiento.webp" width="566" height="398" alt="Maintenance menu with temporary file cleanup and repair options" loading="lazy" decoding="async">
+          </a>
+          <figcaption>Cleanup and repair</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot-link" href="./capturas/historial.webp">
+            <img src="./capturas/mini/historial.webp" width="953" height="592" alt="Change batches with undo and filter options. Dates are obscured." loading="lazy" decoding="async">
+          </a>
+          <figcaption>History and undo</figcaption>
+        </figure>
+        <figure>
+          <a class="screenshot-link" href="./capturas/privacidad.webp">
+            <img src="./capturas/mini/privacidad.webp" width="736" height="384" alt="Privacy settings with a legend for applied and pending tweaks" loading="lazy" decoding="async">
+          </a>
+          <figcaption>Privacy tweaks</figcaption>
+        </figure>
+      </div>
+      <details class="screenshots-more">
+        <summary>View all screenshots (20)</summary>
+        <div class="screenshots-grid">
+          <figure>
+            <a class="screenshot-link" href="./capturas/sistema.webp">
+              <img src="./capturas/mini/sistema.webp" width="751" height="392" alt="System tweaks with state indicators and risk labels" loading="lazy" decoding="async">
+            </a>
+            <figcaption>System tweaks</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/rendimiento-red.webp">
+              <img src="./capturas/mini/rendimiento-red.webp" width="751" height="285" alt="Performance and network tweaks with warnings for experimental entries" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Performance and network</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/ajustes-avanzados.webp">
+              <img src="./capturas/mini/ajustes-avanzados.webp" width="720" height="337" alt="Advanced options with warnings and risk levels" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Advanced tweaks</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/busqueda.webp">
+              <img src="./capturas/busqueda.webp" width="520" height="211" alt="Search prompt for a name, description, or ID" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Tweak search</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/recomendaciones-gaming.webp">
+              <img src="./capturas/mini/recomendaciones-gaming.webp" width="1122" height="466" alt="Diagnostics with recommendations and compatibility warnings. Device information is obscured." loading="lazy" decoding="async">
+            </a>
+            <figcaption>Gaming recommendations</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/aplicaciones.webp">
+              <img src="./capturas/aplicaciones.webp" width="500" height="134" alt="Menu linking to programs, updates, and startup apps" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Application management</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/winget.webp">
+              <img src="./capturas/winget.webp" width="580" height="293" alt="Application categories and WinGet update options" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Applications and updates with WinGet</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/aplicaciones-preinstaladas.webp">
+              <img src="./capturas/mini/aplicaciones-preinstaladas.webp" width="828" height="403" alt="List of preinstalled apps showing which are present" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Preinstalled apps</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/programas-de-inicio.webp">
+              <img src="./capturas/mini/programas-de-inicio.webp" width="842" height="523" alt="Startup programs and scheduled tasks with state indicators. Identifiers are obscured." loading="lazy" decoding="async">
+            </a>
+            <figcaption>Startup programs</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/windows-update.webp">
+              <img src="./capturas/mini/windows-update.webp" width="724" height="256" alt="Menu showing update status and pause and resume options" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Windows Update</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/punto-restauracion.webp">
+              <img src="./capturas/mini/punto-restauracion.webp" width="1336" height="230" alt="Progress indicator while Windows creates a restore point" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Restore point in progress</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/ajustes-revertidos.webp">
+              <img src="./capturas/mini/ajustes-revertidos.webp" width="812" height="129" alt="A setting detected as reverted with an option to reapply it" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Settings reverted by Windows</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/idioma.webp">
+              <img src="./capturas/idioma.webp" width="654" height="144" alt="Language selector offering Latin American Spanish and English" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Application language</figcaption>
+          </figure>
+          <figure>
+            <a class="screenshot-link" href="./capturas/apoyo.webp">
+              <img src="./capturas/apoyo.webp" width="560" height="144" alt="Optional support menu with Ko-fi and Ceneka" loading="lazy" decoding="async">
+            </a>
+            <figcaption>Optional support</figcaption>
+          </figure>
+        </div>
+      </details>
+      <dialog class="gallery-dialog" aria-label="Gonix screenshots">
+        <div class="gallery-heading">
+          <p class="gallery-caption"></p>
+          <button class="pill gallery-close" type="button" autofocus>Close</button>
+        </div>
+        <div class="gallery-stage" role="group" tabindex="0" aria-label="Screenshot"><img alt=""></div>
+        <div class="gallery-actions">
+          <button class="pill gallery-prev" type="button">Previous</button>
+          <p class="gallery-count" role="status"></p>
+          <button class="pill gallery-next" type="button">Next</button>
+          <button class="pill gallery-zoom" type="button" aria-pressed="false">Zoom in</button>
+          <a class="gallery-original" href="#capturas">Open original image</a>
+        </div>
+      </dialog>
+    </section>
     <div class="frame resources">
       <section id="catalogo" class="catalog" aria-labelledby="catalog-title">
-        <h2 id="catalog-title">Catálogo de ajustes</h2>
+        <h2 id="catalog-title">Tweaks in Gonix v1.1.0</h2>
         <p id="catalog-totals"></p>
         <div id="catalog-filters" class="catalog-filters" hidden>
-          <label>Buscar ajustes <input id="catalog-search" type="search"></label>
-          <label>Riesgo <select id="catalog-risk">
-            <option value="">Todos</option>
-            <option value="bajo">Bajo</option>
-            <option value="medio">Medio</option>
-            <option value="alto">Alto</option>
-          </select></label>
+          <label>Search tweaks <input id="catalog-search" type="search"></label>
+          <label>Risk <select id="catalog-risk"><option value="">All</option><option value="bajo">Low</option><option value="medio">Medium</option><option value="alto">High</option></select></label>
         </div>
         <p id="catalog-count" role="status"></p>
         <ul id="catalog-results"></ul>
-        <a href="https://github.com/ggonn-arg/gonix/tree/main/tweaks">Ver los ajustes en GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/ggonn-arg/gonix/tree/f63f448dc9fd39d3dceff5a7bc6b957caefa1078/tweaks">Browse tweaks on GitHub <span aria-hidden="true">↗</span></a>
       </section>
       <section class="faq" id="preguntas" aria-labelledby="faq-title">
         <div class="faq-intro reveal">
-          <h2 id="faq-title">Preguntas frecuentes</h2>
-          <a href="https://github.com/ggonn-arg/gonix/blob/main/README.md">Ver documentación <span aria-hidden="true">↗</span></a>
+          <h2 id="faq-title">Frequently asked questions</h2>
+          <a href="https://github.com/ggonn-arg/gonix/blob/main/README.md">Read the documentation <span aria-hidden="true">↗</span></a>
         </div>
         <div class="faq-list reveal">
-          <details>
-            <summary>¿Qué necesito para ejecutar Gonix?</summary>
-            <p>Windows PowerShell 5.1 y permisos de administrador. Está pensado para Windows 11. También funciona en Windows 10, aunque algunos ajustes pueden carecer de efecto.</p>
-          </details>
-          <details>
-            <summary>¿Qué hace el comando de PowerShell?</summary>
-            <p>Desde Windows PowerShell abierto como administrador, descarga y ejecuta el lanzador de GitHub Pages. El lanzador obtiene la última versión estable y verifica el SHA-256 de su ZIP antes de iniciarla.</p>
-            <a href="./win.txt">Revisar el lanzador <span aria-hidden="true">↗</span></a>
-          </details>
-          <details>
-            <summary>¿Qué cambios puedo deshacer?</summary>
-            <p>El historial registra los ajustes compatibles con la reversión. La limpieza, las reparaciones y las aplicaciones instaladas quedan fuera del historial de deshacer.</p>
-          </details>
-          <details>
-            <summary>¿Cómo verifico una descarga antes de abrirla?</summary>
-            <p>Descargá el ZIP de Releases. Compará el SHA-256 y usá GitHub CLI para verificar la certificación de procedencia de esa versión.</p>
-            <a href="https://github.com/ggonn-arg/gonix#opción-1--descargar-y-verificar-la-versión-publicada">Instrucciones de verificación <span aria-hidden="true">↗</span></a>
-          </details>
+          <details><summary>What do I need to run Gonix?</summary><p>Use Windows PowerShell 5.1 with administrator rights. Gonix is designed for Windows 11. Some tweaks may be unavailable on Windows 10. App installation and updates require WinGet.</p></details>
+          <details><summary>What does the PowerShell command do?</summary><p>In an administrator Windows PowerShell window, the command downloads and runs the launcher from GitHub Pages. The launcher downloads the latest stable release and checks its SHA-256 before starting it.</p><a href="./win.txt">Inspect the launcher <span aria-hidden="true">↗</span></a></details>
+          <details><summary>Which changes can I undo?</summary><p>The history records tweaks that support undo. Cleanup, repairs, and app installation are outside the undo history.</p></details>
+          <details><summary>How can I verify a download before opening it?</summary><p>Download <code>gonix.zip</code> and <code>gonix.zip.sha256</code> from the same release. Run <code>Get-FileHash .\gonix.zip -Algorithm SHA256</code> and compare the result with the published value. If they differ, download the ZIP again. The guide also explains how to verify its provenance with GitHub CLI.</p><a href="./guides/verify-download-sha256/" data-track-doc>Verification instructions <span aria-hidden="true">↗</span></a></details>
         </div>
       </section>
-
       <section class="support" id="apoyar" aria-labelledby="support-title">
         <div class="support-box reveal">
-          <div><h2 id="support-title">Apoyá Gonix</h2><p>Podés apoyar el desarrollo del proyecto.</p></div>
+          <div><h2 id="support-title">Support Gonix</h2><p>Gonix is free and open source. If you find it useful, a voluntary donation helps fund maintenance, Windows testing, and new features.</p></div>
           <div class="support-links">
             <a class="pill" href="https://ko-fi.com/gonix" data-chat-support>Ko-fi <span aria-hidden="true">↗</span></a>
             <a class="pill" href="https://ceneka.net/gonnsttar" data-chat-support>Ceneka <span aria-hidden="true">↗</span></a>
-            <a class="pill" href="https://github.com/sponsors/ggonn-arg">GitHub Sponsors <span aria-hidden="true">↗</span></a>
           </div>
         </div>
       </section>
@@ -220,34 +356,33 @@
   </main>
   <footer class="frame footer">
     <a class="wordmark" href="./"><img class="mark" src="./favicon.svg?v=ayuda" width="33" height="33" alt="">gonix</a>
-    <span>Software libre bajo licencia MIT.</span>
-    <a href="https://ggonn-arg.github.io/privacy.html#spanish">Política de privacidad</a>
+    <span>Open source under the MIT license.</span>
     <a href="https://github.com/ggonn-arg/gonix">GitHub <span aria-hidden="true">↗</span></a>
-    <button id="analytics-settings" class="pill" type="button" aria-controls="analytics-consent" aria-expanded="false" hidden>Preferencias de estadísticas</button>
-    <section id="analytics-consent" hidden aria-label="Preferencias de privacidad">
-      <p>Gonix usa Google Analytics, con tu permiso, para medir visitas e interacciones mediante cookies. Podés cambiar tu elección aquí.</p>
-      <p><a href="https://github.com/ggonn-arg/gonix/blob/main/PRIVACY.md#sitio-web">Privacidad de Gonix</a> · <a href="https://policies.google.com/technologies/partner-sites?hl=es">Cómo Google utiliza los datos</a></p>
-      <button id="analytics-accept" class="pill" type="button">Aceptar estadísticas</button>
-      <button id="analytics-reject" class="pill" type="button">Rechazar estadísticas</button>
+    <a href="./privacy/">Privacy policy</a>
+    <a href="https://ggonn-arg.github.io/privacy.html#english">General domain privacy policy</a>
+    <button id="analytics-settings" class="pill" type="button" aria-controls="analytics-consent" aria-expanded="false" hidden>Analytics preferences</button>
+    <section id="analytics-consent" hidden aria-label="Privacy preferences">
+      <p>With your permission, Gonix uses Google Analytics and cookies to measure visits and site interactions. You can change your choice here.</p>
+      <p><a href="./privacy/">Gonix privacy policy</a> · <a href="https://policies.google.com/technologies/partner-sites?hl=en">How Google uses the data</a></p>
+      <button id="analytics-accept" class="pill" type="button">Accept analytics</button>
+      <button id="analytics-reject" class="pill" type="button">Reject analytics</button>
     </section>
   </footer>
-  <button class="chat-launch" type="button" aria-expanded="false" aria-controls="gonix-chat" hidden>
-    <span aria-hidden="true">?</span> Ayuda
-  </button>
-  <section class="chat-panel" id="gonix-chat" role="dialog" aria-labelledby="chat-title" hidden>
+  <button class="chat-launch" type="button" aria-expanded="false" aria-controls="gonix-chat" hidden><span aria-hidden="true">?</span> Help</button>
+  <section class="chat-panel" id="gonix-chat" role="dialog" aria-labelledby="chat-title" aria-describedby="chat-description" hidden>
     <header class="chat-header">
-      <div><h2 id="chat-title">Ayuda de Gonix</h2><p>Catálogo, preguntas y diagnóstico</p></div>
+      <div><h2 id="chat-title">Gonix help</h2><p id="chat-description">Catalog, questions, and troubleshooting</p></div>
       <div class="chat-header-actions">
-        <button class="chat-reset" type="button" aria-label="Empezar otra conversación">Nueva</button>
-        <button class="chat-close" type="button" aria-label="Cerrar chat">×</button>
+        <button class="chat-reset" type="button" aria-label="Start a new conversation">New</button>
+        <button class="chat-close" type="button" aria-label="Close help">×</button>
       </div>
     </header>
-    <ol class="chat-log" role="log" aria-label="Conversación" aria-live="polite"></ol>
-    <div class="chat-topics" role="group" aria-label="Preguntas sugeridas"></div>
+    <ol class="chat-log" role="list" aria-label="Conversation" aria-live="polite"></ol>
+    <div class="chat-topics" role="group" aria-label="Suggested questions"></div>
     <form class="chat-form">
-      <label class="visually-hidden" for="chat-question">Tu consulta sobre Gonix</label>
-      <input id="chat-question" type="text" placeholder="Escribí tu consulta…" maxlength="280" required>
-      <button type="submit">Enviar</button>
+      <label class="visually-hidden" for="chat-question">Your question about Gonix</label>
+      <input id="chat-question" type="text" placeholder="Enter your question…" maxlength="280" required>
+      <button type="submit">Send</button>
     </form>
   </section>
 </body>
